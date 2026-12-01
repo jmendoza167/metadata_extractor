@@ -344,22 +344,27 @@ def _detect_zip(data: bytes | bytearray | memoryview) -> FileType:
     """Tell plain ZIP apart from OOXML, ODF and EPUB without extracting.
 
     Only the central directory (file names) and the tiny "mimetype" entry
-    are read. The entry count is checked from the end-of-central-directory
-    record first, so a hostile archive can't make zipfile allocate millions
-    of entries.
+    are read. Bound the number of records before ZipFile allocates them.
     """
     try:
-        count = _zip_entry_count(data)
-    except MalformedFileError:
-        count = None
-    if count is None:
-        return _without_directory(data)
-    if count > ZIP_MAX_ENTRIES:
-        return _with_warning(
-            ZIP, f"ZIP has {count} entries (limit {ZIP_MAX_ENTRIES}); contents not examined"
-        )
-    try:
-        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+        stream = io.BytesIO(data)
+        # Use the same EOCD interpretation as ZipFile, including ZIP64
+        # locators on archives whose ordinary count is not a sentinel.
+        end = zipfile._EndRecData(stream)
+        if end is None:
+            return _without_directory(data)
+        count = end[zipfile._ECD_ENTRIES_TOTAL]
+        directory_size = end[zipfile._ECD_SIZE]
+        if count > ZIP_MAX_ENTRIES:
+            return _with_warning(
+                ZIP, f"ZIP has {count} entries (limit {ZIP_MAX_ENTRIES}); contents not examined"
+            )
+        if directory_size // 46 > ZIP_MAX_ENTRIES:
+            return _with_warning(
+                ZIP, f"ZIP directory can hold more than {ZIP_MAX_ENTRIES} entries; "
+                "contents not examined"
+            )
+        with zipfile.ZipFile(stream) as zf:
             names = set(zf.namelist())
             mimetype = _zip_mimetype(zf)
     except _ZIP_ERRORS:
@@ -447,34 +452,6 @@ def _local_entries(data: bytes | bytearray | memoryview) -> tuple[set[str], str 
     except MalformedFileError:
         pass
     return names, mimetype
-
-
-def _zip_entry_count(data: bytes | bytearray | memoryview) -> int | None:
-    """Total entries from the EOCD (or ZIP64 EOCD) record, None if not found."""
-    tail_start = max(0, len(data) - (22 + 0xFFFF))
-    tail = bytes(data[tail_start:])
-    eocd = tail.rfind(b"PK\x05\x06")
-    if eocd < 0:
-        return None
-    r = ByteReader(tail, "little")
-    r.seek(eocd + 10)
-    total = r.u16("ZIP entry count")
-    if total != 0xFFFF:
-        return total
-    # ZIP64: a locator sits immediately before the EOCD record.
-    locator = eocd - 20
-    if locator < 0 or tail[locator : locator + 4] != b"PK\x06\x07":
-        return None
-    r.seek(locator + 8)
-    z64_offset = r.u64("ZIP64 record offset")
-    whole = ByteReader(data, "little")
-    if z64_offset > len(whole) - 56:
-        return None
-    z64 = whole.sub(z64_offset, 56, "ZIP64 end of central directory")
-    if z64.read(4) != b"PK\x06\x06":
-        return None
-    z64.seek(32)
-    return z64.u64("ZIP64 entry count")
 
 
 def _zip_mimetype(zf: zipfile.ZipFile) -> str | None:

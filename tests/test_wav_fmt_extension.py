@@ -49,3 +49,22 @@ def test_standard_fmt_chunks_are_accepted(fmt_chunk):
     original = riff(fmt_chunk, data(sine(channels=channels, bits=bits)))
     cleaned = wav.strip(original)
     assert verify(cleaned, original).clean
+
+
+@pytest.mark.parametrize("guid", [b"private GUID....", fmt_extensible(subformat=0x1234)[-16:]])
+def test_unknown_extensible_guid_is_refused(guid):
+    original = riff(fmt_extensible()[:-16] + guid, data(sine(channels=2, bits=24)))
+    with pytest.raises(HiddenDataError, match="SubFormat GUID"):
+        wav.strip(original)
+    assert not verify(original).clean
+
+
+def test_extensible_float_is_kept():
+    original = riff(fmt_extensible(bits=32, valid=32, subformat=FLOAT), data(bytes(8)))
+    assert verify(wav.strip(original), original).clean
+
+
+def test_impossible_extensible_valid_bits_are_refused():
+    original = riff(fmt_extensible(valid=25), data(sine(channels=2, bits=24)))
+    with pytest.raises(HiddenDataError, match="valid bits"):
+        wav.strip(original)

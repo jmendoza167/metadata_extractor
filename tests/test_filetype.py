@@ -422,3 +422,17 @@ def test_office_file_with_data_in_front_keeps_its_type():
 ])
 def test_end_record_alone_is_not_zip(data):
     assert detect(data) == ft.UNKNOWN
+
+
+def test_zip_directory_size_is_checked_before_opening(monkeypatch):
+    data = bytearray(make_zip({"a": "", "b": ""}))
+    data[-14:-10] = b"\x01\x00\x01\x00"
+    monkeypatch.setattr(ft, "ZIP_MAX_ENTRIES", 1)
+
+    def unexpected_open(*args, **kwargs):
+        pytest.fail("ZipFile opened a directory above the entry limit")
+
+    monkeypatch.setattr(ft.zipfile, "ZipFile", unexpected_open)
+    result = detect(data)
+    assert result.key == "zip"
+    assert "directory can hold more than 1 entries" in result.warnings[0]

@@ -159,7 +159,7 @@ role and aria-* are kept too: they are part of how the drawing behaves and
 is read aloud. Any other attribute (data-*, an application's own) is not
 used to draw, so strip() removes it."""
 
-XLINK_ATTRIBUTES = frozenset({"href", "title", "show", "actuate", "type", "role", "arcrole"})
+XLINK_ATTRIBUTES = frozenset({"href", "title", "show", "actuate", "type"})
 XML_ATTRIBUTES = frozenset({"space", "lang", "base"})
 
 HTML_ELEMENTS = frozenset("""
@@ -213,6 +213,91 @@ def foreign_object_problem(element: Element) -> str | None:
         return None
     return (f"<{element.name}> at line {element.line} inside <foreignObject> is content "
             "metaex can't check")
+
+
+# Supported language tags and unescaped CSS identifiers used by filter primitives.
+_LANGUAGE_TAG = re.compile(
+    r"(?:(?:[a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4,8})"
+    r"(?:-[a-z]{4})?(?:-(?:[a-z]{2}|[0-9]{3}))?"
+    r"(?:-(?:[a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*"
+    r"(?:-[0-9a-wy-z](?:-[a-z0-9]{2,8})+)*(?:-x(?:-[a-z0-9]{1,8})+)?"
+    r"|x(?:-[a-z0-9]{1,8})+|en-gb-oed|i-(?:ami|bnn|default|enochian|hak|klingon|"
+    r"lux|mingo|navajo|pwn|tao|tay|tsu)|sgn-(?:be-fr|be-nl|ch-de))",
+    re.ASCII | re.I,
+)
+_FILTER_NAME = re.compile(r"(?:--|-?[_a-zA-Z\u0080-\U0010ffff])[-_a-zA-Z0-9\u0080-\U0010ffff]*")
+_CSS_ESCAPE = r"\\(?:[0-9a-fA-F]{1,6}(?:\r\n|[ \t\r\n\f])?|[^\r\n\f])"
+_CSS_TOKEN = re.compile(
+    r"""/\*|'|"|[#@]?(?:[-_a-zA-Z0-9\u0080-\U0010ffff]|""" + _CSS_ESCAPE + r")+"
+)
+_CSS_URL_END = re.compile(_CSS_ESCAPE + r"|\)")
+_CSS_UNESCAPE = re.compile(r"\\(?:([0-9a-fA-F]{1,6})(?:\r\n|[ \t\r\n\f])?|([^\r\n\f]))")
+_CSS_STRING_END = {
+    quote: re.compile(r"\\(?:\r\n|[\s\S])|[\r\n\f" + quote + "]") for quote in "\"'"
+}
+
+
+def svg_attribute_problem(element: Element, name: str, value: str) -> str | None:
+    if element.uri != SVG_NS:
+        return None
+    if name == "systemLanguage" and any(
+            not _LANGUAGE_TAG.fullmatch(tag.strip(" \t\r\n")) for tag in value.split(",")):
+        return "expected a comma-separated list of language tags"
+    if name in ("in", "in2", "result") and not _FILTER_NAME.fullmatch(value.strip(" \t\r\n")):
+        return "expected a filter input or result identifier"
+    return None
+
+
+def _css_identifier(token: str) -> str:
+    def unescape(match: re.Match) -> str:
+        if match[1] is None:
+            return match[2]
+        code = int(match[1], 16)
+        return chr(code) if 0 < code <= 0x10FFFF else "\ufffd"
+
+    return _CSS_UNESCAPE.sub(unescape, token).lower()
+
+
+def scrub_css(css: str) -> str:
+    """Erase comment bodies while preserving token boundaries and literals."""
+    if "/*" not in css:
+        return css
+    parts = []
+    pos = copied = 0
+    while match := _CSS_TOKEN.search(css, pos):
+        token = match[0]
+        pos = match.end()
+        if token == "/*":
+            end = css.find("*/", pos)
+            parts.extend((css[copied:match.start()], "/**/"))
+            copied = pos = end + 2 if end >= 0 else len(css)
+        elif token in _CSS_STRING_END:
+            for boundary in _CSS_STRING_END[token].finditer(css, pos):
+                if boundary[0].startswith("\\"):
+                    continue
+                pos = boundary.end()
+                break
+            else:
+                pos = len(css)
+        elif css.startswith("(", pos) and _css_identifier(token) == "url":
+            pos += 1
+            while pos < len(css) and css[pos] in " \t\r\n\f":
+                pos += 1
+            if pos < len(css) and css[pos] not in "\"'":
+                for boundary in _CSS_URL_END.finditer(css, pos):
+                    if boundary[0] == ")":
+                        pos = boundary.end()
+                        break
+                else:
+                    pos = len(css)
+    parts.append(css[copied:])
+    return "".join(parts)
+
+
+def _style_text(element: Element) -> str | None:
+    if element.local != "style" or element.uri not in (SVG_NS, XHTML_NS):
+        return None
+    return "".join(child.value for child in element.children if isinstance(child, Text))
 
 
 def unknown_attribute(element: Element, name: str) -> bool:
@@ -831,8 +916,14 @@ def other_data_sections(doc: Document) -> list[Section]:
 
     for element in iter_elements(doc.root, skip=skip):
         for name, value in element.attrs:
-            if unknown_attribute(element, name):
+            problem = svg_attribute_problem(element, name, value)
+            if unknown_attribute(element, name) or problem:
                 add(name, f"{name} on <{element.name}>", value, element)
+            if name == "style" and scrub_css(value) != value:
+                add("css_comment", "CSS comments in a style attribute", "Comment text present", element)
+        style = _style_text(element)
+        if style is not None and scrub_css(style) != style:
+            add("css_comment", "CSS comments in a stylesheet", "Comment text present", element)
         for child in element.children:
             if isinstance(child, Element) and not_drawn(child):
                 text = " ".join(text_of(child).split())
@@ -1022,9 +1113,9 @@ def css_sources(doc: Document) -> Iterator[tuple[Element, str]]:
     for element in iter_elements(doc.root):
         style = element.get("style")
         if style:
-            yield element, style
+            yield element, scrub_css(style)
         if element.local == "style":
-            yield element, text_of(element)
+            yield element, scrub_css(text_of(element))
 
 
 def css_data_uris(doc: Document) -> list[Element]:
@@ -1171,7 +1262,8 @@ def _drop_plan(doc: Document, paranoid: bool) -> set[int]:
 
 def _kept_attributes(element: Element) -> list[tuple[str, str]]:
     """Attributes used to draw (declarations are decided later)."""
-    return [(name, value) for name, value in element.attrs
+    return [(name, scrub_css(value) if name == "style" else value)
+            for name, value in element.attrs
             if is_namespace_declaration(name)
             or not (editor_tool(element.attr_uri(name)) or unknown_attribute(element, name))]
 
@@ -1246,6 +1338,12 @@ def _strip(data: bytes, keep_orientation: bool, paranoid: bool, depth: int) -> b
         problem = foreign_object_problem(e)
         if problem is not None:
             raise CannotCleanError(problem)
+        for name, value in e.attrs:
+            problem = svg_attribute_problem(e, name, value)
+            if problem is not None:
+                raise CannotCleanError(f"{name} on <{e.name}> at line {e.line}: {problem}")
+        if _style_text(e) is not None and any(isinstance(c, Element) for c in e.children):
+            raise CannotCleanError(f"<{e.name}> at line {e.line} contains child elements")
     css = [e for e in css_data_uris(doc) if id(e) in kept_ids]
     if css:
         raise CannotCleanError(f"the CSS of <{css[0].name}> at line {css[0].line} contains a "
@@ -1287,11 +1385,18 @@ def _strip(data: bytes, keep_orientation: bool, paranoid: bool, depth: int) -> b
             return prefix in used or (e is doc.root and name in ("xmlns", "xmlns:xlink"))
         attrs[id(e)] = [(k, v) for k, v in attrs[id(e)] if keep(k, v)]
 
+    original_drawing = drawing(doc, depth)
+    for e in kept:
+        style = _style_text(e)
+        if style is not None:
+            scrubbed = scrub_css(style)
+            if style != scrubbed:
+                e.children[:] = [Text(scrubbed)]
     writer = Writer(keep_node=lambda node: id(node) not in drop,
                     attributes=lambda element: attrs[id(element)])
     cleaned = writer.document(doc).encode("utf-8")
     # Self-check: the output is accepted and draws exactly the same.
-    if drawing(parse_document(cleaned), depth) != drawing(doc, depth):
+    if drawing(parse_document(cleaned), depth) != original_drawing:
         raise MalformedFileError("internal check failed: the drawing changed while stripping")
     return cleaned
 
@@ -1393,6 +1498,8 @@ def drawing(doc: Document, depth: int = 0) -> bytes:
                 continue
             if is_href(element, name) and value.lstrip()[:5].lower() == "data:":
                 value = "embedded:" + _embedded_digest(value, depth)
+            if name == "style":
+                value = scrub_css(value)
             attrs.append((uri or "", name.split(":", 1)[-1], value))
         out.append("<" + repr((element.uri or "", element.local, sorted(attrs))))
         children: list = []
@@ -1400,6 +1507,8 @@ def drawing(doc: Document, depth: int = 0) -> bytes:
         text_context = in_text_context(element)
 
         def flush(text: str) -> None:
+            if element.local == "style" and element.uri in (SVG_NS, XHTML_NS):
+                text = scrub_css(text)
             # Outside text, whitespace doesn't render: compare it collapsed.
             if not text_context:
                 text = " ".join(text.split())
@@ -1460,6 +1569,8 @@ def _details(cleaned: bytes, original: bytes | None, depth: int) -> dict:
         problem = foreign_object_problem(element)
         if problem is not None:
             out["problems"].append(problem)
+        if _style_text(element) is not None and any(isinstance(c, Element) for c in element.children):
+            out["problems"].append(f"<{element.name}> at line {element.line} contains child elements")
     for element in css_data_uris(doc):
         out["problems"].append(f"CSS of <{element.name}> at line {element.line} contains a "
                                "data: URI that can't be checked")

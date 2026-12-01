@@ -175,8 +175,8 @@ Extension: `.webp`.
   than one bitstream, and data after the end of a lossless bitstream (VP8L,
   or alpha data in ALPH), which viewers never read: metaex reads lossless
   bitstreams to their end (without building the pixels) and refuses
-  invalid ones, and files with more than 16 million lossless symbols, which
-  it doesn't check.
+  invalid ones. Prefix codes and lossless symbols share a 16-million-unit
+  work limit. Files beyond that limit are not checked and are refused.
 - **Known limits**: lossy VP8 bitstreams are not decoded, so data hidden
   at the end of one, or in any image's pixels, is not detected. The canvas
   size and alpha flag are copied from the original VP8X chunk.
@@ -233,7 +233,10 @@ Extension: `.svg`.
   namespaces). The DTD a DOCTYPE points to is never downloaded.
 - **Known limits**: a byte comparison with the original no longer matches.
   Visible text, element `id`s and class names are kept, and so are scripts
-  and external references (metaex warns). `<?xml-stylesheet?>` is removed
+  and external references (metaex warns). CSS comment text and XLink roles
+  are removed. Language-tag lists and filter identifiers are kept when
+  they match the supported syntax. A file with an unsupported value is
+  refused because dropping it could change the drawing. `<?xml-stylesheet?>` is removed
   with the other processing instructions, so a drawing that takes its
   styles from an external stylesheet will look different. Embedded SVGs
   are read at most 3 levels deep.
@@ -401,8 +404,9 @@ Extensions: `.wav`, `.wave`.
   hidden inside the `fmt` chunk (it is copied byte for byte, so it can't
   be cleaned): bytes after the format description, and format-specific
   bytes a format doesn't define (PCM, IEEE float, A-law and mu-law have
-  none; extensible has 22) or that metaex can't check (other codecs), WAV
-  files over 4 GiB (RF64, BW64).
+  none) or that metaex can't check (other codecs). Extensible WAV must use
+  the standard PCM or IEEE float GUID and may not specify more valid bits
+  than bits per sample. WAV files over 4 GiB (RF64, BW64) are refused.
 - **Known limits**: see [all audio](#known-limits-for-all-audio).
 
 ### FLAC

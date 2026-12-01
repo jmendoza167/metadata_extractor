@@ -78,3 +78,22 @@ def test_a_huge_flat_image_reads_no_bits_per_pixel(width, height):
     result = vp8l_reader.bitstream_end(stream, 1000)  # a tiny budget is enough
     assert result.end == len(stream)
     assert verify(webp.strip(riff(chunk("VP8L", stream)))).clean
+
+
+def test_prefix_code_work_counts_toward_the_budget():
+    stream = vp8l(1, 1, argb=(0, 0, 0, 0))
+    assert vp8l_reader.bitstream_end(stream, 5).end is None
+    assert vp8l_reader.bitstream_end(stream, 6).end == len(stream)
+
+
+def test_frames_are_numbered_without_searching_for_each_frame():
+    class IterationOnly(list):
+        def index(self, *args):
+            pytest.fail("frame numbering should not search the chunk list")
+
+    frame = anmf(chunk("VP8L", vp8l(4, 4)), width=4, height=4)
+    data = extended(chunk("ANIM", bytes(6)), frame, frame, width=4, height=4)
+    structure = webp.checked_structure(data)
+    structure.chunks = IterationOnly(structure.chunks)
+    checks = webp.check_streams(structure)
+    assert [check.where for check in checks] == ["frame 1 VP8L", "frame 2 VP8L"]

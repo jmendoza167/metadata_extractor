@@ -9,12 +9,13 @@ except for the small entropy image that chooses which prefix codes apply
 where (its values are needed to read on). The format is described in RFC
 9649 (WebP Image Format), section 3.
 
-Every read is bounds-checked; the number of symbols read is capped by a
+Every read is bounds-checked; prefix codes and symbols share a work
 budget (``max_symbols``), so the work is bounded whatever the data says.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from metaex.core.errors import MalformedFileError
@@ -106,11 +107,11 @@ class _Code:
         if not used:
             raise MalformedFileError("a prefix code has no symbols")
         self.single: int | None = used[0][1] if len(used) == 1 else None
+        if self.single is not None:
+            return
         self.table: list = [None] * (1 << _FAST_BITS)
         self.long: dict[tuple[int, int], int] = {}
         self.max_length = max(length for length, _s in used)
-        if self.single is not None:
-            return
         if sum(1 << (MAX_CODE_LENGTH - length) for length, _s in used) != 1 << MAX_CODE_LENGTH:
             raise MalformedFileError("a prefix code is incomplete or oversubscribed")
         code = 0
@@ -120,8 +121,9 @@ class _Code:
             previous = length
             reversed_code = int(format(code, f"0{length}b")[::-1], 2)
             if length <= _FAST_BITS:
+                entry = (symbol, length)
                 for high in range(1 << (_FAST_BITS - length)):
-                    self.table[reversed_code | (high << length)] = (symbol, length)
+                    self.table[reversed_code | (high << length)] = entry
             else:
                 self.long[(length, reversed_code)] = symbol
             code += 1
@@ -142,20 +144,22 @@ class _Code:
         raise MalformedFileError("invalid prefix code in the lossless bitstream")
 
 
-def _read_code(bits: _Bits, alphabet: int) -> _Code:
-    lengths = [0] * alphabet
+def _read_code(bits: _Bits, alphabet: int, charge: Callable[[int], None]) -> _Code:
     if bits.read(1):  # simple code: one or two symbols
         count = bits.read(1) + 1
         symbols = [bits.read(8 if bits.read(1) else 1)]
         if count == 2:
             symbols.append(bits.read(8))
-        for symbol in symbols:
-            if symbol >= alphabet:
-                raise MalformedFileError("a prefix code uses a symbol outside its alphabet")
-            lengths[symbol] = 1 if count == 2 and symbols[0] != symbols[1] else 0
-        if count == 1 or symbols[0] == symbols[1]:
-            lengths[symbols[0]] = 1  # a single symbol is read with no bits
+        if max(symbols) >= alphabet:
+            raise MalformedFileError("a prefix code uses a symbol outside its alphabet")
+        distinct = set(symbols)
+        charge(max(symbols) + 1 + (1 << _FAST_BITS if len(distinct) == 2 else 0))
+        lengths = [0] * (max(symbols) + 1)
+        for symbol in distinct:
+            lengths[symbol] = 1
         return _Code(lengths)
+    charge(alphabet + len(CODE_LENGTH_ORDER) + 2 * (1 << _FAST_BITS))
+    lengths = [0] * alphabet
     code_lengths = [0] * len(CODE_LENGTH_ORDER)
     for i in range(bits.read(4) + 4):
         code_lengths[CODE_LENGTH_ORDER[i]] = bits.read(3)
@@ -209,6 +213,11 @@ class _Walker:
         self.bits = _Bits(data, start)
         self.budget = budget
 
+    def charge(self, work: int) -> None:
+        self.budget -= work
+        if self.budget < 0:
+            raise _OverBudget
+
     def image(self, width: int, height: int, top_level: bool,
               want_pixels: bool = False) -> list[int] | None:
         """Read one entropy-coded image; its ARGB values if ``want_pixels``."""
@@ -232,8 +241,12 @@ class _Walker:
             entropy = self.image(prefix_width, prefix_height, False, True)
             meta = [(p >> 8) & 0xFFFF for p in entropy]
             groups_count = max(meta) + 1
+            if groups_count > len(meta):
+                raise MalformedFileError("the lossless bitstream has more prefix-code groups "
+                                         "than its entropy image can reference")
         alphabets = (256 + NUM_LENGTH_CODES + cache_size, 256, 256, 256, NUM_DISTANCE_CODES)
-        groups = [[_read_code(bits, a) for a in alphabets] for _ in range(groups_count)]
+        groups = [[_read_code(bits, alphabet, self.charge) for alphabet in alphabets]
+                  for _ in range(groups_count)]
         total = width * height
         # A group whose codes all have one symbol, a color, reads no bits at
         # all: its pixels are skipped in one step (a flat image can be all of them).
@@ -261,9 +274,7 @@ class _Walker:
         group = groups[0]
         refresh = meta is not None
         while pos < total:
-            self.budget -= 1
-            if self.budget < 0:
-                raise _OverBudget
+            self.charge(1)
             if pixels is None and meta is None and free[0]:
                 break  # every pixel left reads no bits
             if meta is not None and (refresh or not x & mask):
@@ -350,7 +361,7 @@ class StreamEnd:
     end: int | None
     """Offset just past the bitstream; None if it was too large to read."""
     symbols: int
-    """Symbols read (what was used of the budget)."""
+    """Work charged for prefix codes and symbols."""
 
 
 def stream_end(data: bytes, start: int, width: int, height: int,
