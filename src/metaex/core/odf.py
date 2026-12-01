@@ -502,12 +502,14 @@ def ole_objects(pkg: OdfPackage) -> list[str]:
 
 def unchecked_items(pkg: OdfPackage, sections: list[Section]) -> list[str]:
     """What the document holds that metaex can't examine: OLE objects,
-    listed files metaex doesn't read and images metaex can't read (embedded
-    OpenDocument objects are cleaned)."""
+    macros (their code often holds names and paths), listed files metaex
+    doesn't read and images metaex can't read (embedded OpenDocument
+    objects are cleaned)."""
     from metaex.core.ooxml import unexamined_images
 
     return ([f"{name}: embedded object (its contents are not checked)"
              for name in ole_objects(pkg)]
+            + [f"{name}: macros (their code is not checked)" for name in macro_names(pkg)]
             + [f"{name}: {why}" for name, why in unread_files(pkg)]
             + unexamined_images(sections))
 

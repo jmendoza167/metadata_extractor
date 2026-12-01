@@ -10,6 +10,7 @@ import subprocess
 import sys
 import textwrap
 
+from helpers.macros import NOT_CLEAN_EXIT
 from helpers import jpeg
 from helpers.gif import kitchen_sink_gif
 from helpers.jpeg import kitchen_sink_jpeg
@@ -35,7 +36,7 @@ CHILD = textwrap.dedent("""
         clean = path.replace(".", "_clean.", 1)
         for args in (["show", path], ["show", path, "--json"], ["risk", path],
                      ["strip", path], ["verify", clean, "--original", path]):
-            codes.append([args[0], main(args)])
+            codes.append([args[0], path, main(args)])
     forbidden = %r
     loaded = sorted(m for m in sys.modules if m.split(".")[0] in forbidden)
     with open(report, "w", encoding="utf-8") as f:
@@ -78,7 +79,11 @@ def test_cli_never_imports_test_only_packages(tmp_path):
     # Every command ran; show, strip and verify succeeded (risk's exit code
     # depends on what it finds, so it is not checked here).
     assert len(child["codes"]) == 5 * len(samples)
-    assert all(code == 0 for command, code in child["codes"] if command != "risk")
+    # The OpenDocument kitchen sinks have macros, which are not checked: verify
+    # says NOT CLEAN for them.
+    macros = (".odt", ".ods", ".odp")
+    assert all(code == (NOT_CLEAN_EXIT if command == "verify" and path.endswith(macros) else 0)
+               for command, path, code in child["codes"] if command != "risk")
     for name in samples:
         assert (tmp_path / name.replace(".", "_clean.", 1)).exists()
 

@@ -12,17 +12,23 @@ import sys
 
 import pytest
 
+from helpers.macros import NOT_CLEAN_EXIT, has_macros
 from helpers.samples import SAMPLES_DIR
 
 DELETED = "twelve hundred"
 COUNT = len(DELETED)
 
 
-def metaex(*args):
+def metaex(*args, code=0):
     r = subprocess.run([sys.executable, "-m", "metaex", *map(str, args)],
                        capture_output=True, text=True, encoding="utf-8")
-    assert r.returncode == 0, r.stderr
+    assert r.returncode == code, r.stderr
     return r.stdout
+
+
+def verify_code(sample: str) -> int:
+    """verify's exit code for a cleaned sample: the ODT has macros (not checked)."""
+    return NOT_CLEAN_EXIT if has_macros(sample) else 0
 
 
 def assert_quoted_in_text(output: str) -> None:
@@ -54,11 +60,13 @@ def test_deleted_text_is_quoted_everywhere(sample, tmp_path):
     assert_quoted_in_text(metaex("show", original))
     assert_quoted_in_text(metaex("risk", original))
     assert_quoted_in_text(metaex("strip", original))
-    assert_quoted_in_text(metaex("verify", cleaned, "--original", original))
+    assert_quoted_in_text(metaex("verify", cleaned, "--original", original,
+                                 code=verify_code(sample)))
 
     json_outputs = [json.loads(metaex("show", original, "--json")),
                     json.loads(metaex("risk", original, "--json")),
-                    json.loads(metaex("verify", cleaned, "--original", original, "--json"))]
+                    json.loads(metaex("verify", cleaned, "--original", original, "--json",
+                                      code=verify_code(sample)))]
     cleaned.unlink()
     json_outputs.append(json.loads(metaex("strip", original, "--json")))
     for data in json_outputs:
@@ -77,7 +85,7 @@ def test_every_command_reports_the_same_count(sample, tmp_path):
               if f["label"] == "Deleted text still in the file (characters)"]
     assert counts == [str(COUNT)]
     strip = metaex("strip", original)
-    verify = metaex("verify", cleaned, "--original", original)
+    verify = metaex("verify", cleaned, "--original", original, code=verify_code(sample))
     for output in (strip, verify):
         assert f"{COUNT} characters of DELETED TEXT" in output
         assert f"Deleted text still in the file (characters) = {COUNT}" in output

@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from helpers import jpeg
+from helpers.macros import only_macros
 from helpers.odf import Document, kitchen_sink, with_meta
 from helpers.zip import Entry, build_zip
 from metaex.core import odf
@@ -30,7 +31,8 @@ def test_strip_then_verify(kind, remove_comments):
     original = kitchen_sink(kind)
     cleaned = MODULES[kind].strip(original, remove_comments=remove_comments)
     result = verify(cleaned, original, filename=f"x.{kind}")
-    assert result.clean, (result.problems, [str(f) for f in result.leftovers])
+    assert result.checked_clean, (result.problems, [str(f) for f in result.leftovers])
+    assert only_macros(result.unchecked), result.unchecked  # the kitchen sink has macros
     assert result.image_data_match is True
     keys = parsed_keys(kind, cleaned)
     for gone in ("odf_meta", "odf_user_defined", "local_paths", "printer_settings",

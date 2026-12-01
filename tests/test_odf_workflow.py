@@ -11,6 +11,7 @@ import sys
 
 import pytest
 
+from helpers.macros import NOT_CLEAN_EXIT, only_macros
 from helpers.odf import Document, kitchen_sink
 from helpers.zip import Entry, build_zip
 from metaex.core.errors import MetaexError
@@ -49,12 +50,15 @@ def test_show_strip_verify_show(kind, options, tmp_path):
         "Jane Doe"
     r = metaex("strip", original, *options)
     assert r.returncode == 0, r.stderr
-    assert "Verification: CLEAN" in r.stdout
+    # the kitchen sink has Basic macros: not checked, so NOT CLEAN
+    assert "Verification: NOT CLEAN: 1 item(s) metaex could not check" in r.stdout
     assert original.read_bytes() == before
     cleaned = tmp_path / f"notes_clean.{kind}"
     v = metaex("verify", cleaned, "--original", original, "--json")
-    assert v.returncode == 0, v.stdout
-    assert json.loads(v.stdout)["image_data_match"] is True
+    assert v.returncode == NOT_CLEAN_EXIT, v.stdout
+    result = json.loads(v.stdout)
+    assert result["image_data_match"] is True and result["leftovers"] == []
+    assert only_macros(result["unchecked"]), result["unchecked"]
     after = show(cleaned)
     assert set(after["sections"]) - NOT_METADATA <= KEPT
     text = json.dumps({k: v for k, v in after["sections"].items() if k != "hidden_content"})
@@ -69,7 +73,7 @@ def test_in_place(kind, tmp_path):
     r = metaex("strip", path, "--in-place", "--yes")
     assert r.returncode == 0, r.stderr
     assert os.listdir(tmp_path) == [path.name]
-    assert metaex("verify", path).returncode == 0
+    assert metaex("verify", path).returncode == NOT_CLEAN_EXIT  # macros: not checked
 
 
 def bad_files() -> dict[str, tuple[bytes, str]]:

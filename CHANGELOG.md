@@ -21,6 +21,13 @@ All notable changes to metaex are listed here. The format follows
   metaex reads, and every text in it is shown; otherwise `strip` removes
   it.
 
+### Changed
+
+- Documents with macros (VBA projects in DOCX, XLSX and PPTX; Basic macros
+  and scripts in OpenDocument) are now "not checked": macro code often
+  holds user names and paths that metaex can't read, so the verdict is NOT
+  CLEAN (`verify` exits with 3). The macros are still kept.
+
 ## [0.1.1] - 2026-11-30
 
 ### Security

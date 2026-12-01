@@ -296,8 +296,9 @@ templates: `.docx`, `.docm`, `.dotx`, `.dotm`; `.xlsx`, `.xlsm`, `.xltx`,
   WMF, TIFF, ...), and files the document uses that metaex doesn't read
   (embedded fonts, XML in a namespace Office doesn't write, other binary
   files). metaex can't check what embedded objects, those images and those
-  files contain, so `show` lists them, and `strip` and `verify` list them
-  as "not checked" and say NOT CLEAN.
+  files contain, nor what macro code contains (it often holds user names
+  and paths), so `show` lists them, and `strip` and `verify` list them as
+  "not checked" and say NOT CLEAN.
 - **Options**: `--remove-comments` removes comments completely, with their
   marks in the text. `--paranoid` and `--no-orientation` apply to embedded
   images.

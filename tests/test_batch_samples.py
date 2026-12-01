@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from helpers.macros import MACRO_SAMPLES, NOT_CLEAN_EXIT, has_macros, only_macros
 from metaex import cli
 from metaex.commands import strip as strip_command
 
@@ -133,10 +134,13 @@ def test_verify_pairs_the_output_with_the_originals(stripped):
     assert set(cleaned) == valid
     for rel, entry in cleaned.items():
         assert entry["original"] == str(root / Path(rel)), rel
-        expected = "not clean" if rel in ARCHIVES_WITH_METADATA_INSIDE else "clean"
+        expected = ("not clean" if rel in ARCHIVES_WITH_METADATA_INSIDE or has_macros(rel)
+                    else "clean")
         assert entry["outcome"] == expected, (rel, entry["verify"]["leftovers"][:3])
-        if expected == "not clean":
+        if rel in ARCHIVES_WITH_METADATA_INSIDE:
             assert "use --deep" in entry["verify"]["verdict"]
+        elif has_macros(rel):  # macros are not checked
+            assert only_macros(entry["verify"]["unchecked"]), rel
     originals = by_relative({"files": [f for f in data["files"]
                                        if f["path"].startswith(str(root))]}, root)
     assert set(originals) == malformed | other
@@ -149,8 +153,11 @@ def test_deep_cleans_everything(samples, tmp_path):
     r = run("strip", samples, "--recursive", "--deep", "--output-dir", out, "--quiet")
     assert r.returncode == 1  # still the malformed samples
     v = run("verify", out, "--original", samples, "--recursive", "--json")
-    assert v.returncode == 0, [f["path"] for f in json.loads(v.stdout)["files"]
-                               if f["outcome"] == "not clean"]
+    not_clean = [f for f in json.loads(v.stdout)["files"] if f["outcome"] == "not clean"]
+    # only the documents with macros (not checked) are NOT CLEAN
+    assert v.returncode == NOT_CLEAN_EXIT
+    assert len(not_clean) == len(MACRO_SAMPLES), [f["path"] for f in not_clean]
+    assert all(only_macros(f["verify"]["unchecked"]) for f in not_clean)
 
 
 def test_next_to_originals_and_reruns(samples):
@@ -196,7 +203,8 @@ def test_in_place_with_yes(samples):
     v = run("verify", samples, "--recursive", "--json")
     files = by_relative(json.loads(v.stdout), samples)
     for rel in valid - ARCHIVES_WITH_METADATA_INSIDE:
-        assert files[rel]["outcome"] == "clean", rel
+        expected = "not clean" if has_macros(rel) else "clean"  # macros: not checked
+        assert files[rel]["outcome"] == expected, rel
 
 
 class Terminal(io.StringIO):

@@ -28,6 +28,7 @@ from pathlib import Path
 
 import pytest
 
+from helpers.macros import NOT_CLEAN_EXIT, has_macros, only_macros
 from helpers.pixels import assert_same_image
 from helpers.samples import SAMPLES_DIR, make_samples
 
@@ -237,9 +238,14 @@ def test_strip_then_verify_is_clean(name, paranoid, tmp_path):
     r = metaex("strip", copy, "-o", out, *(["--paranoid"] if paranoid else []), *deep)
     assert r.returncode == 0, r.stderr
     v = metaex("verify", out, "--original", copy, "--json")
-    assert v.returncode == 0, v.stdout + v.stderr
     result = json.loads(v.stdout)
-    assert result["clean"] is True and result["leftovers"] == [] and result["problems"] == []
+    assert result["leftovers"] == [] and result["problems"] == []
+    if has_macros(name):  # macros are not checked: NOT CLEAN, and nothing else
+        assert v.returncode == NOT_CLEAN_EXIT and result["clean"] is False
+        assert only_macros(result["unchecked"]), result["unchecked"]
+    else:
+        assert v.returncode == 0, v.stdout + v.stderr
+        assert result["clean"] is True
     assert result["image_data_match"] is True
     assert copy.read_bytes() == (SAMPLES_DIR / name).read_bytes()  # the original is untouched
     if copy.suffix.lower() in IMAGE_SUFFIXES:

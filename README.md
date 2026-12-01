@@ -410,8 +410,9 @@ remove or detect:
   metaex again.
 - **Macros and embedded objects** in office documents are kept as they are;
   their code and content can hold names, paths and other details. metaex
-  can't check embedded objects (or images in formats it doesn't read), so
-  `strip` and `verify` list them as "not checked" and say NOT CLEAN.
+  can't check macros, embedded objects, images in formats it doesn't read or
+  other files it doesn't read (such as embedded fonts), so `strip` and
+  `verify` list them as "not checked" and say NOT CLEAN.
 - **Data hidden inside the content.** metaex never decodes images or audio,
   so data hidden inside the image or sound data itself (steganography,
   watermarks, camera sensor noise patterns that can link photos to one

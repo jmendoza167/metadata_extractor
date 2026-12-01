@@ -11,6 +11,7 @@ import sys
 
 import pytest
 
+from helpers.macros import NOT_CLEAN_EXIT, has_macros, only_macros
 from helpers.ooxml import (DECL, kitchen_sink_docx, kitchen_sink_pptx, kitchen_sink_xlsx,
                            macro_docm)
 from helpers.zip import Entry, build_zip
@@ -54,13 +55,18 @@ def test_show_strip_verify_show(name, options, tmp_path):
     r = metaex("strip", original, *options)
     assert r.returncode == 0, r.stderr
     cleaned = tmp_path / name.replace(".", "_clean.")
-    assert "Verification: CLEAN" in r.stdout
+    macros = has_macros(name)
+    assert ("Verification: NOT CLEAN: 1 item(s) metaex could not check" if macros
+            else "Verification: CLEAN") in r.stdout
     assert sha(original) == before  # the original is never touched
 
     v = metaex("verify", cleaned, "--original", original, "--json")
-    assert v.returncode == 0, v.stdout
+    assert v.returncode == (NOT_CLEAN_EXIT if macros else 0), v.stdout
     result = json.loads(v.stdout)
-    assert result["clean"] and result["image_data_match"]
+    assert result["leftovers"] == [] and result["image_data_match"]
+    assert result["clean"] is not macros
+    if macros:
+        assert only_macros(result["unchecked"]), result["unchecked"]
 
     after = show(cleaned)
     assert set(after["sections"]) - NOT_METADATA <= KEPT
@@ -107,7 +113,7 @@ def test_in_place(name, tmp_path):
     r = metaex("strip", path, "--in-place", "--yes")
     assert r.returncode == 0, r.stderr
     assert os.listdir(tmp_path) == [name]
-    assert metaex("verify", path).returncode == 0
+    assert metaex("verify", path).returncode == (NOT_CLEAN_EXIT if has_macros(name) else 0)
     assert "office_core" not in show(path)["sections"]
 
 

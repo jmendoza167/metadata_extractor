@@ -765,10 +765,11 @@ def unexamined_images(sections: list[Section]) -> list[str]:
 def unchecked_items(pkg: Package, sections: list[Section]) -> list[str]:
     """What the document holds that metaex can't examine: embedded objects
     (their contents, such as an embedded workbook's author, are not
-    cleaned), parts metaex doesn't read and images or media metaex can't
-    read."""
+    cleaned), macros (their code often holds names and paths), parts metaex
+    doesn't read and images or media metaex can't read."""
     return ([f"{name}: embedded object (its contents are not checked)"
              for name in object_parts(pkg)]
+            + [f"{name}: VBA macros (their code is not checked)" for name in pkg.vba_parts]
             + [f"{name}: {why}" for name, why in unread_parts(pkg)]
             + unexamined_images(sections))
 
@@ -820,8 +821,7 @@ def unread_parts(pkg: Package) -> list[tuple[str, str]]:
     them) that metaex neither reads, cleans, removes nor lists elsewhere:
     XML in a namespace Office doesn't write, and binary parts that are not
     images, media, embedded objects or macros (embedded fonts, data added by
-    other programs). Macros are kept and listed with a warning (see
-    FORMATS.md). Copying them would keep whatever they hold, so they
+    other programs). Macros are "not checked" items of their own. Copying them would keep whatever they hold, so they
     are "not checked" items (verify says NOT CLEAN). Empty parts hold
     nothing and are left out."""
     handled = (set(media_parts(pkg)) | set(object_parts(pkg)) | set(thumbnail_parts(pkg))

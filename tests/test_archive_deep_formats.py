@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import pytest
 
+from helpers.macros import only_macros
 from helpers import flac, gif, gz, mp3, odf, ooxml, png, svg, wav, webp, xz
 from helpers.deflate import repeat_deflate
 from helpers.jpeg import kitchen_sink_jpeg, sample_photo
@@ -47,8 +48,12 @@ FILES = inner_files()
 def check_inside(names_and_data: dict[str, bytes]) -> None:
     for name, data in names_and_data.items():
         result = verify(data, FILES[name])
-        assert result.clean and result.image_data_match, (name, result.leftovers,
-                                                           result.problems)
+        assert result.checked_clean and result.image_data_match, (name, result.leftovers,
+                                                                   result.problems)
+        if name == "notes.odt":  # Basic macros: not checked
+            assert only_macros(result.unchecked), result.unchecked
+        else:
+            assert result.clean, (name, result.unchecked)
 
 
 def test_every_format_inside_a_zip():
@@ -61,7 +66,8 @@ def test_every_format_inside_a_zip():
     out = open_archive(cleaned)
     check_inside({e.name: out.read(e) for e in out.entries})
     result = verify(cleaned, data)
-    assert result.clean and result.image_data_match
+    assert result.checked_clean and result.image_data_match
+    assert only_macros(result.unchecked), result.unchecked  # notes.odt's macros
 
 
 def test_every_format_inside_a_tar_xz():
@@ -69,7 +75,8 @@ def test_every_format_inside_a_tar_xz():
     cleaned = xzformat.strip(data, deep=True)
     inner = tarcore.open_tar(compress.open_compressed(cleaned).content)
     check_inside({e.name: inner.read(e) for e in inner.entries})
-    assert verify(cleaned).clean
+    result = verify(cleaned)
+    assert result.checked_clean and only_macros(result.unchecked), result.unchecked
     assert verify(cleaned, data).image_data_match
 
 
