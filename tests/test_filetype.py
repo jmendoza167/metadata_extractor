@@ -6,6 +6,7 @@ import zipfile
 import pytest
 
 from helpers import ole2
+from helpers.zip import Entry, build_zip
 
 from metaex.core import filetype as ft
 from metaex.core.filetype import detect
@@ -436,3 +437,21 @@ def test_zip_directory_size_is_checked_before_opening(monkeypatch):
     result = detect(data)
     assert result.key == "zip"
     assert "directory can hold more than 1 entries" in result.warnings[0]
+
+
+@pytest.mark.parametrize("prefix", [b"", b"\xef\xbb\xbf"])
+def test_zip64_directory_bounds_with_non_sentinel_eocd(prefix):
+    data = bytearray(build_zip([Entry("a", b""), Entry("b", b"")], prefix=prefix,
+                               fix_prefix_offsets=False, zip64=True, comment=b"test"))
+    end = len(data) - 22 - len(b"test")
+    data[end + 4:end + 20] = bytes(16)
+    assert ft._zip_directory_bounds(data) == (2, 94)
+    assert ft._zip_directory_bounds(memoryview(data)) == (2, 94)
+
+
+def test_zip64_archive_detects_office_package():
+    data = build_zip([Entry("[Content_Types].xml", OOXML_CT),
+                      Entry("word/document.xml", b"<w/>")], zip64=True)
+    result = detect(data)
+    assert result.key == "docx"
+    assert not result.warnings
