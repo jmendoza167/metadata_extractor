@@ -45,10 +45,11 @@ MC = "http://schemas.openxmlformats.org/markup-compatibility/2006"
 # -- what may stay in a cleaned file ----------------------------------------------------------
 
 KEPT_SECTIONS = {"hidden_content", "office_external", "xlsx_external_data", "office_embedded",
-                 "macros", "embedded_images", "office_custom_xml"}
+                 "macros", "embedded_images", "office_custom_xml", "office_unread_parts"}
 """Kept by design: content (hidden sheets, notes, links, objects, macros, the
-list of images) and custom XML shown by content controls (checked
-separately: see verify_package)."""
+list of images), custom XML shown by content controls (checked separately:
+see verify_package) and parts metaex doesn't read. Objects, macros and
+unread parts are also "not checked" items, so verify still says NOT CLEAN."""
 COUNTS = ("count", "insertions", "deletions", "moves", "formatting")
 
 

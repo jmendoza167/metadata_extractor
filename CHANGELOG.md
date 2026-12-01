@@ -6,6 +6,15 @@ All notable changes to metaex are listed here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- Office documents: a file that a relationship of any type (DOCX, XLSX,
+  PPTX) or the manifest (ODT, ODS, ODP) pointed to was kept as it was,
+  even if metaex doesn't read it, and `verify` said CLEAN. Such files
+  (embedded fonts, XML in a namespace Office doesn't write, other binary
+  files) are now listed by `show` and are "not checked": the verdict is
+  NOT CLEAN.
+
 ## [0.1.1] - 2026-11-30
 
 ### Security

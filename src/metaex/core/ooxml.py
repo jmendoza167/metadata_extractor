@@ -765,9 +765,100 @@ def unexamined_images(sections: list[Section]) -> list[str]:
 def unchecked_items(pkg: Package, sections: list[Section]) -> list[str]:
     """What the document holds that metaex can't examine: embedded objects
     (their contents, such as an embedded workbook's author, are not
-    cleaned) and images or media metaex can't read."""
+    cleaned), parts metaex doesn't read and images or media metaex can't
+    read."""
     return ([f"{name}: embedded object (its contents are not checked)"
-             for name in object_parts(pkg)] + unexamined_images(sections))
+             for name in object_parts(pkg)]
+            + [f"{name}: {why}" for name, why in unread_parts(pkg)]
+            + unexamined_images(sections))
+
+
+KNOWN_XML_NAMESPACES = (
+    "http://schemas.openxmlformats.org/",
+    "http://schemas.microsoft.com/office/",
+    "urn:schemas-microsoft-com:",
+    "http://www.w3.org/2003/InkML",
+)
+"""Namespaces of the XML parts Office writes. A part whose root element is
+in another namespace is data metaex doesn't read (see unread_parts())."""
+VML_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.vmlDrawing"
+
+
+class _RootFound(Exception):
+    pass
+
+
+def root_namespace(data: bytes) -> str | None:
+    """The namespace URI of an XML part's root element ("" if it has none),
+    or None if the part is not well-formed XML. Reads only up to the root
+    element's start tag."""
+    import xml.parsers.expat
+
+    found: list[str] = []
+    parser = xml.parsers.expat.ParserCreate(namespace_separator=" ")
+
+    def start(name: str, _attrs) -> None:
+        found.append(name.rsplit(" ", 1)[0] if " " in name else "")
+        raise _RootFound
+
+    def refuse(*_args) -> None:
+        raise xml.parsers.expat.ExpatError("DOCTYPE")
+
+    parser.StartElementHandler = start
+    parser.StartDoctypeDeclHandler = refuse
+    try:
+        parser.Parse(bytes(data), True)
+    except _RootFound:
+        return found[0]
+    except (xml.parsers.expat.ExpatError, ValueError, LookupError):
+        return None  # not XML, or an encoding expat doesn't know
+    return None
+
+
+def unread_parts(pkg: Package) -> list[tuple[str, str]]:
+    """(part, why) for the parts the document uses (a relationship leads to
+    them) that metaex neither reads, cleans, removes nor lists elsewhere:
+    XML in a namespace Office doesn't write, and binary parts that are not
+    images, media, embedded objects or macros (embedded fonts, data added by
+    other programs). Macros are kept and listed with a warning (see
+    FORMATS.md). Copying them would keep whatever they hold, so they
+    are "not checked" items (verify says NOT CLEAN). Empty parts hold
+    nothing and are left out."""
+    handled = (set(media_parts(pkg)) | set(object_parts(pkg)) | set(thumbnail_parts(pkg))
+               | set(printer_settings_parts(pkg)) | set(custom_xml_parts(pkg))
+               | set(pkg.vba_parts))
+    reachable = pkg.reachable()
+    out = []
+    for name in pkg.part_names():
+        if name not in reachable or name in handled or source_of_rels(name) is not None:
+            continue
+        entry = pkg.archive.get(name)
+        if entry is None or entry.size == 0:
+            continue
+        ctype = pkg.type_of(name) or ""
+        if name.lower().endswith(XML_SUFFIXES) or ctype.endswith("xml"):
+            if ctype == VML_CONTENT_TYPE or name.lower().endswith(".vml"):
+                continue
+            uri = root_namespace(pkg.read(name))
+            if uri and uri.startswith(KNOWN_XML_NAMESPACES):
+                continue
+            out.append((name, "XML part metaex doesn't read "
+                              f"({'namespace ' + uri if uri else 'no namespace'}); it was not "
+                              "checked"))
+        else:
+            out.append((name, f"{ctype or 'unknown type'}, {entry.size} bytes, that metaex "
+                              "doesn't read; it was not checked"))
+    return out
+
+
+def unread_parts_section(pkg: Package) -> Section | None:
+    """The parts listed by unread_parts()."""
+    section = Section("office_unread_parts", "Parts metaex doesn't read")
+    parts = unread_parts(pkg)
+    for name, why in parts[:MAX_LISTED]:
+        section.add(name, name, why, sensitive=True)
+    _limited(section, len(parts))
+    return section if section.fields else None
 
 
 def embedded_image_sections(pkg: Package, warnings: list[str]) -> list[Section]:
@@ -1011,6 +1102,9 @@ def summary_warnings(pkg: Package, sections: list[Section]) -> list[str]:
     if "office_embedded" in found:
         warnings.append("the document contains embedded objects (other files); metaex can't "
                         "clean their contents")
+    if "office_unread_parts" in found:
+        warnings.append("the document uses parts metaex doesn't read (such as embedded fonts "
+                        "or data added by other programs); they were not checked")
     return warnings
 
 
@@ -1036,6 +1130,7 @@ def parse_package(data: bytes | bytearray | memoryview, kind: str, format_builde
         external_link_sections, embedded_object_section,
         lambda p: embedded_image_sections(p, image_warnings),
         thumbnail_section, printer_section, macros_section, unused_parts_section,
+        unread_parts_section,
         lambda p: report_sections(p.archive),
         check_xml_parts,
     ]

@@ -501,12 +501,51 @@ def ole_objects(pkg: OdfPackage) -> list[str]:
 
 
 def unchecked_items(pkg: OdfPackage, sections: list[Section]) -> list[str]:
-    """What the document holds that metaex can't examine: OLE objects and
-    images metaex can't read (embedded OpenDocument objects are cleaned)."""
+    """What the document holds that metaex can't examine: OLE objects,
+    listed files metaex doesn't read and images metaex can't read (embedded
+    OpenDocument objects are cleaned)."""
     from metaex.core.ooxml import unexamined_images
 
     return ([f"{name}: embedded object (its contents are not checked)"
-             for name in ole_objects(pkg)] + unexamined_images(sections))
+             for name in ole_objects(pkg)]
+            + [f"{name}: {why}" for name, why in unread_files(pkg)]
+            + unexamined_images(sections))
+
+
+DOCUMENT_FILES = ("content.xml", "styles.xml", "meta.xml", "settings.xml", "manifest.rdf")
+"""The files of a document (and of each embedded object) that metaex reads."""
+
+
+def unread_files(pkg: OdfPackage) -> list[tuple[str, str]]:
+    """(file, why) for the files the manifest lists that metaex neither
+    reads, cleans, removes nor lists elsewhere (anything other than the
+    document files, pictures, thumbnails, macros, settings folders, OLE
+    objects and META-INF files). Copying them would keep whatever they
+    hold, so they are "not checked" items (verify says NOT CLEAN). Empty
+    files hold nothing and are left out."""
+    handled = (set(picture_names(pkg)) | set(thumbnail_names(pkg)) | set(macro_names(pkg))
+               | set(config_names(pkg)) | set(ole_objects(pkg)) | set(signature_names(pkg)))
+    out = []
+    for name in pkg.names():
+        if (name in (MIMETYPE, MANIFEST) or name not in pkg.entries or name in handled
+                or posixpath.basename(name) in DOCUMENT_FILES):
+            continue
+        entry = pkg.archive.get(name)
+        if entry is None or entry.size == 0:
+            continue
+        out.append((name, f"{pkg.entries.get(name) or 'unknown type'}, {entry.size} bytes, "
+                          "that metaex doesn't read; it was not checked"))
+    return out
+
+
+def unread_section(pkg: OdfPackage) -> Section | None:
+    section = Section("office_unread_parts", "Files metaex doesn't read")
+    found = unread_files(pkg)
+    for name, why in found[:MAX_LISTED]:
+        section.add(name, name, why, sensitive=True)
+    if len(found) > MAX_LISTED:
+        section.add("more", "More", f"{len(found) - MAX_LISTED} more")
+    return section if section.fields else None
 
 
 def embedded_section(pkg: OdfPackage) -> Section | None:
@@ -615,6 +654,8 @@ def summary_warnings(pkg: OdfPackage, sections: list[Section]) -> list[str]:
     if "macros" in found:
         warnings.append("the document contains macros (Basic or scripts); their code can "
                         "hold names, paths and other identifying information")
+    if "office_unread_parts" in found:
+        warnings.append("the document lists files metaex doesn't read; they were not checked")
     if pkg.archive.entries and pkg.archive.entries[0].name != MIMETYPE:
         warnings.append("the mimetype entry is not the first in the archive")
     return warnings
@@ -635,7 +676,7 @@ def parse_package(data: bytes | bytearray | memoryview, kind: str) -> dict:
                 hidden_section, link_sections, embedded_section,
                 lambda p: embedded_image_sections(p, image_warnings),
                 thumbnail_section, macros_section, config_section, signatures_section,
-                unlisted_section,
+                unlisted_section, unread_section,
                 lambda p: report_sections(p.archive), check_xml_files]
     sections, complete = _collect(builders, pkg, warnings)
     sections = _merge(sections)

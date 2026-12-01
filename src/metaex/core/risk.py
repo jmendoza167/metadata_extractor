@@ -167,7 +167,7 @@ OFFICE_SECTIONS = {
     "docx_variables": HIGH, "office_external": HIGH, "xlsx_external_data": HIGH,
     "xlsx_workbook": MEDIUM, "macros": HIGH, "office_embedded": HIGH,
     "office_thumbnail": MEDIUM, "printer_settings": MEDIUM, "revision_ids": MEDIUM,
-    "office_hidden_parts": CRITICAL, "embedded_images": LOW,
+    "office_hidden_parts": CRITICAL, "office_unread_parts": HIGH, "embedded_images": LOW,
     "zip_hidden": CRITICAL, "zip_comment": HIGH, "zip_extra": HIGH, "zip_entries": LOW,
     "odf_meta": LOW, "odf_user_defined": HIGH, "odf_settings": LOW,
     "odf_signatures": HIGH, "odf_configurations": LOW,
