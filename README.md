@@ -21,9 +21,10 @@ using only the standard library.
 - **No quality loss.** Images, unchanged document parts and audio frames
   are copied byte for byte without re-encoding (SVG is re-written as text;
   see [FORMATS.md](https://github.com/jmendoza167/metadata_extractor/blob/main/FORMATS.md)).
-- **Verified and safe.** Copies write to a temp file (`<name>_clean.<ext>`)
-  and are verified before saving; originals stay untouched unless
-  `--in-place` is used, and damaged or unsupported files are refused.
+- **Verified and safe.** The cleaned copy (`<name>_clean.<ext>`) is written
+  to a temporary file and verified before it is saved; originals stay
+  untouched unless `--in-place` is used, and damaged or unsupported files
+  are refused.
 - **Untrusted-file safety.** No network access, nothing extracted to disk,
   and bounded sizes and nesting — see
   [SECURITY.md](https://github.com/jmendoza167/metadata_extractor/blob/main/SECURITY.md).
