@@ -31,6 +31,11 @@ def test_css_comments_and_xlink_roles_are_removed():
 
 @pytest.mark.parametrize("body,attribute", [
     (b'<switch><g systemLanguage="Jane Doe"/></switch>', "systemLanguage"),
+    (b'<switch><g systemLanguage="x-janedoe-example, x-janedoe-example"/></switch>',
+     "systemLanguage"),
+    (b'<switch><g systemLanguage="en-US-x-janedoe-example"/></switch>', "systemLanguage"),
+    (b'<switch><g systemLanguage="en-US-u-ca-gregory"/></switch>', "systemLanguage"),
+    (b'<switch><g systemLanguage="i-klingon"/></switch>', "systemLanguage"),
     (b'<filter><feFlood result="Jane Doe"/></filter>', "result"),
     (b'<filter><feBlend in="Jane Doe" in2="SourceAlpha"/></filter>', "in"),
     (b'<filter><feBlend in="SourceGraphic" in2="Jane Doe"/></filter>', "in2"),
@@ -45,11 +50,18 @@ def test_out_of_syntax_attribute_values_are_reported_and_refused(body, attribute
 def test_language_tags_and_filter_references_are_kept():
     original = document(
         b'<switch><g systemLanguage="en-US, fr-CA"/></switch>'
-        b'<filter><feFlood result="flat-color"/><feBlend in="flat-color" in2="SourceAlpha"/></filter>'
+        b'<filter><feFlood result="jane_doe_at_example_com"/>'
+        b'<feBlend in="jane_doe_at_example_com" in2="SourceAlpha"/></filter>'
     )
+    rendering = next(section for section in svg.parse(original)["sections"]
+                     if section.key == "svg_rendering_names")
+    assert [field.value for field in rendering.fields] == [
+        "en-US, fr-CA", "jane_doe_at_example_com", "jane_doe_at_example_com", "SourceAlpha",
+    ]
+    assert all(field.sensitive for field in rendering.fields)
     cleaned = svg.strip(original)
     assert b'systemLanguage="en-US, fr-CA"' in cleaned
-    assert b'in="flat-color" in2="SourceAlpha"' in cleaned
+    assert b'in="jane_doe_at_example_com" in2="SourceAlpha"' in cleaned
     assert verify(cleaned, original).clean
 
 

@@ -234,9 +234,11 @@ Extension: `.svg`.
 - **Known limits**: a byte comparison with the original no longer matches.
   Visible text, element `id`s and class names are kept, and so are scripts
   and external references (metaex warns). CSS comment text and XLink roles
-  are removed. Language-tag lists and filter identifiers are kept when
-  they match the supported syntax. A file with an unsupported value is
-  refused because dropping it could change the drawing. `<?xml-stylesheet?>` is removed
+  are removed. `show` lists retained `systemLanguage` values and filter
+  inputs and result names, which may contain personal text. Language tags
+  with private-use or extension subtags or irregular forms are refused.
+  Unsupported filter names are also refused because dropping them could
+  change the drawing. `<?xml-stylesheet?>` is removed
   with the other processing instructions, so a drawing that takes its
   styles from an external stylesheet will look different. Embedded SVGs
   are read at most 3 levels deep.

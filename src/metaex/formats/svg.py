@@ -217,15 +217,14 @@ def foreign_object_problem(element: Element) -> str | None:
 
 # Supported language tags and unescaped CSS identifiers used by filter primitives.
 _LANGUAGE_TAG = re.compile(
-    r"(?:(?:[a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4,8})"
+    r"(?:[a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4,8})"
     r"(?:-[a-z]{4})?(?:-(?:[a-z]{2}|[0-9]{3}))?"
-    r"(?:-(?:[a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*"
-    r"(?:-[0-9a-wy-z](?:-[a-z0-9]{2,8})+)*(?:-x(?:-[a-z0-9]{1,8})+)?"
-    r"|x(?:-[a-z0-9]{1,8})+|en-gb-oed|i-(?:ami|bnn|default|enochian|hak|klingon|"
-    r"lux|mingo|navajo|pwn|tao|tay|tsu)|sgn-(?:be-fr|be-nl|ch-de))",
+    r"(?:-(?:[a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*",
     re.ASCII | re.I,
 )
 _FILTER_NAME = re.compile(r"(?:--|-?[_a-zA-Z\u0080-\U0010ffff])[-_a-zA-Z0-9\u0080-\U0010ffff]*")
+_FILTER_ATTRIBUTES = frozenset({"in", "in2", "result"})
+_REPORTED_RENDERING_ATTRIBUTES = _FILTER_ATTRIBUTES | {"systemLanguage"}
 _CSS_ESCAPE = r"\\(?:[0-9a-fA-F]{1,6}(?:\r\n|[ \t\r\n\f])?|[^\r\n\f])"
 _CSS_TOKEN = re.compile(
     r"""/\*|'|"|[#@]?(?:[-_a-zA-Z0-9\u0080-\U0010ffff]|""" + _CSS_ESCAPE + r")+"
@@ -242,8 +241,8 @@ def svg_attribute_problem(element: Element, name: str, value: str) -> str | None
         return None
     if name == "systemLanguage" and any(
             not _LANGUAGE_TAG.fullmatch(tag.strip(" \t\r\n")) for tag in value.split(",")):
-        return "expected a comma-separated list of language tags"
-    if name in ("in", "in2", "result") and not _FILTER_NAME.fullmatch(value.strip(" \t\r\n")):
+        return "expected language tags without extensions, private use or irregular forms"
+    if name in _FILTER_ATTRIBUTES and not _FILTER_NAME.fullmatch(value.strip(" \t\r\n")):
         return "expected a filter input or result identifier"
     return None
 
@@ -898,6 +897,7 @@ def other_data_sections(doc: Document) -> list[Section]:
     own) and text outside the text elements. <metadata>, comments and
     editor data have sections of their own."""
     section = Section("svg_other", "Data that is not part of the drawing")
+    rendering = Section("svg_rendering_names", "Filter names and language tags kept for rendering")
     if doc.root.uri != SVG_NS:
         section.add("root", "Root element", f"<{doc.root.name}> is not in the SVG namespace "
                     f"({doc.root.uri or 'none'}): no element of the file is an SVG element",
@@ -919,6 +919,9 @@ def other_data_sections(doc: Document) -> list[Section]:
             problem = svg_attribute_problem(element, name, value)
             if unknown_attribute(element, name) or problem:
                 add(name, f"{name} on <{element.name}>", value, element)
+            elif element.uri == SVG_NS and name in _REPORTED_RENDERING_ATTRIBUTES:
+                rendering.add(f"{name}@{len(rendering.fields) + 1}", f"{name} on <{element.name}>",
+                              value, sensitive=True, note=f"line {element.line}")
             if name == "style" and scrub_css(value) != value:
                 add("css_comment", "CSS comments in a style attribute", "Comment text present", element)
         style = _style_text(element)
@@ -934,7 +937,7 @@ def other_data_sections(doc: Document) -> list[Section]:
                     " ".join(child.value.split()), element)
     if found > MAX_LISTED:
         section.add("more", "More", f"{found - MAX_LISTED} more not listed")
-    return [section] if section.fields else []
+    return [item for item in (section, rendering) if item.fields]
 
 
 def path_attributes(doc: Document) -> list[tuple[Element, str, str, list[str]]]:
@@ -1426,7 +1429,9 @@ def _kept_by_design() -> dict[str, set[str] | None]:
     the SVG's report)."""
     import importlib
 
-    kept: dict[str, set[str] | None] = {"title_desc": None, "embedded_images": None}
+    kept: dict[str, set[str] | None] = {
+        "title_desc": None, "embedded_images": None, "svg_rendering_names": None,
+    }
     for name in ("jpeg", "png", "gif", "webp"):
         module = importlib.import_module(f"metaex.formats.{name}")
         for key, fields in getattr(module, "KEPT_BY_DESIGN", {}).items():
