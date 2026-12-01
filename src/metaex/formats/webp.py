@@ -259,16 +259,17 @@ def check_streams(structure: WebpStructure) -> list[StreamCheck]:
     read-only."""
     canvas = _canvas(structure) if structure.chunks else None
     items: list[tuple[str, Chunk, tuple[int, int] | None]] = []
+    frame_number = 0
     for c in structure.chunks:
+        if c.fourcc == "ANMF":
+            frame_number += 1
         if c.fourcc in ("VP8L", "ALPH"):
             items.append((c.fourcc, c, canvas))
         elif c.fourcc == "ANMF" and len(c.data) >= ANMF_HEADER_SIZE:
             size = (1 + int.from_bytes(c.data[6:9], "little"),
                     1 + int.from_bytes(c.data[9:12], "little"))
-            n = sum(1 for x in structure.chunks[:structure.chunks.index(c) + 1]
-                    if x.fourcc == "ANMF")
-            items += [(f"frame {n} {child.fourcc}", child, size) for child in c.children
-                      if child.fourcc in ("VP8L", "ALPH")]
+            items.extend((f"frame {frame_number} {child.fourcc}", child, size)
+                         for child in c.children if child.fourcc in ("VP8L", "ALPH"))
     h = hashlib.sha256(str(MAX_VP8L_SYMBOLS).encode("ascii"))
     for where, c, size in items:
         h.update(f"{where}|{size}|{len(c.data)}|".encode("ascii") + c.data)
@@ -313,7 +314,7 @@ def stream_problems(checks: list[StreamCheck]) -> list[str]:
             out.append(f"{where} is invalid: {s.problem}")
         elif s.trailing is None:
             out.append(f"{where} was not checked for hidden data: the file has more than "
-                       f"{MAX_VP8L_SYMBOLS} lossless symbols")
+                       f"{MAX_VP8L_SYMBOLS} work units for lossless symbols and prefix codes")
     return out
 
 

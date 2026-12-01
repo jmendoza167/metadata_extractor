@@ -20,6 +20,14 @@ All notable changes to metaex are listed here. The format follows
   profile is now kept only if every byte of every tag is part of a value
   metaex reads, and every text in it is shown; otherwise `strip` removes
   it.
+- WAV stripping refuses extensible formats with unsupported SubFormat GUIDs
+  or a valid sample bit count larger than the container bit count.
+- SVG stripping removes CSS comment text and XLink roles. It refuses
+  language tags with private use, extensions or irregular forms. The
+  report shows retained language tags and filter names.
+- WebP lossless checks bound prefix-code work and number animation frames in
+  a single pass. ZIP type detection checks central-directory size before
+  opening the archive.
 
 ### Changed
 

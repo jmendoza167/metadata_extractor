@@ -255,6 +255,11 @@ def extension_problem(fmt: Format) -> str | None:
     if len(fmt.extension) != expected:
         return (f"the fmt chunk holds {len(fmt.extension)} format-specific bytes; {fmt.name} "
                 f"has {expected}")
+    if fmt.tag == WAVE_FORMAT_EXTENSIBLE:
+        if fmt.subformat not in (WAVE_FORMAT_PCM, WAVE_FORMAT_FLOAT):
+            return "the fmt chunk has an unsupported WAVE_FORMAT_EXTENSIBLE SubFormat GUID"
+        if fmt.valid_bits > fmt.bits:
+            return "the fmt chunk has more valid bits than bits per sample"
     return None
 
 

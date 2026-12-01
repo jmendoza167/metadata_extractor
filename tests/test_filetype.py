@@ -6,6 +6,7 @@ import zipfile
 import pytest
 
 from helpers import ole2
+from helpers.zip import Entry, build_zip
 
 from metaex.core import filetype as ft
 from metaex.core.filetype import detect
@@ -422,3 +423,35 @@ def test_office_file_with_data_in_front_keeps_its_type():
 ])
 def test_end_record_alone_is_not_zip(data):
     assert detect(data) == ft.UNKNOWN
+
+
+def test_zip_directory_size_is_checked_before_opening(monkeypatch):
+    data = bytearray(make_zip({"a": "", "b": ""}))
+    data[-14:-10] = b"\x01\x00\x01\x00"
+    monkeypatch.setattr(ft, "ZIP_MAX_ENTRIES", 1)
+
+    def unexpected_open(*args, **kwargs):
+        pytest.fail("ZipFile opened a directory above the entry limit")
+
+    monkeypatch.setattr(ft.zipfile, "ZipFile", unexpected_open)
+    result = detect(data)
+    assert result.key == "zip"
+    assert "directory can hold more than 1 entries" in result.warnings[0]
+
+
+@pytest.mark.parametrize("prefix", [b"", b"\xef\xbb\xbf"])
+def test_zip64_directory_bounds_with_non_sentinel_eocd(prefix):
+    data = bytearray(build_zip([Entry("a", b""), Entry("b", b"")], prefix=prefix,
+                               fix_prefix_offsets=False, zip64=True, comment=b"test"))
+    end = len(data) - 22 - len(b"test")
+    data[end + 4:end + 20] = bytes(16)
+    assert ft._zip_directory_bounds(data) == (2, 94)
+    assert ft._zip_directory_bounds(memoryview(data)) == (2, 94)
+
+
+def test_zip64_archive_detects_office_package():
+    data = build_zip([Entry("[Content_Types].xml", OOXML_CT),
+                      Entry("word/document.xml", b"<w/>")], zip64=True)
+    result = detect(data)
+    assert result.key == "docx"
+    assert not result.warnings
