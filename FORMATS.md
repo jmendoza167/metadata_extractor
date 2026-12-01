@@ -45,11 +45,18 @@ change how a file looks or plays; each format below says what that is.
 
 **Color profiles (ICC)**, kept by default in JPEG, PNG, GIF and WebP (and
 removed with `--paranoid`), are copied byte for byte, so a profile is kept
-only if it holds nothing but color data: every tag a known color tag (no
-private tags, no `meta` dictionary), every byte part of the header, the
-tag table or a tag, and the header's reserved bytes zero. Any other
-profile is listed by `show` and `risk` ("Data metaex can't check") and
-removed by `strip`; `verify` reports it as a leftover.
+only if it holds nothing but color data and the text `show` displays:
+every tag is one metaex can read completely (color values, curves and
+tables, white point, descriptions, copyright, viewing conditions,
+characterization target, calibration date; no private tags, no `meta`
+dictionary, no profile sequence or named colors), with a type allowed for
+that tag, and every byte of it is part of its value (or zero padding);
+every byte of the profile belongs to the header, the tag table or a tag;
+the header's reserved bytes, undefined flags and attributes are zero and
+its illuminant is D50. Every text tag is shown in full, in every language
+it has. Any other profile is listed by `show` and `risk` ("Data metaex
+can't check") and removed by `strip`; `verify` reports it as a leftover.
+Curve and color table values themselves can't be checked, like pixels.
 
 ### JPEG
 

@@ -14,6 +14,12 @@ All notable changes to metaex are listed here. The format follows
   (embedded fonts, XML in a namespace Office doesn't write, other binary
   files) are now listed by `show` and are "not checked": the verdict is
   NOT CLEAN.
+- ICC color profiles (JPEG, PNG, GIF, WebP): data inside a known tag (a
+  white point longer than its value, text after the end of a description,
+  extra languages, a characterization target) was kept and never shown. A
+  profile is now kept only if every byte of every tag is part of a value
+  metaex reads, and every text in it is shown; otherwise `strip` removes
+  it.
 
 ## [0.1.1] - 2026-11-30
 

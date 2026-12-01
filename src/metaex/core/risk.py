@@ -139,6 +139,8 @@ MEDIUM_FIELDS = {
     ("icc", "device_manufacturer_description"),
     ("icc", "device_model_description"),
     ("icc", "profile_name"),  # PNG iCCP: free text, sometimes names a display
+    ("icc", "characterization_target"),  # free text
+    ("icc", "display_name"),  # Apple: the display's name
     ("color", "mDCv"),  # HDR mastering display
     ("color", "cLLI"),
 }
