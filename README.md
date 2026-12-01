@@ -5,47 +5,28 @@
 [![Python](https://img.shields.io/pypi/pyversions/metaex)](https://pypi.org/project/metaex/)
 
 **metaex** shows and removes metadata from photos, documents, audio files
-and archives before you share them. It tells you what a file gives away
-(GPS position, camera serial number, author names, deleted text, the
-computer it was made on), writes a cleaned copy, and checks that the copy
-really is clean and looks, reads or plays exactly like the original.
+and archives before you share them. Files often carry GPS coordinates,
+camera or phone serial numbers, author names and accounts, file paths,
+dates, edit history with deleted text, and thumbnails of uncropped images.
+metaex shows what a file reveals, writes a cleaned copy, and checks that
+the copy is clean and matches the original.
 
-It is a command-line program written in Python, using only the standard
-library: nothing to install besides Python 3.10 or newer, on Windows, Linux
-and macOS.
-
-## Why metadata matters
-
-Files carry more than the content you see. Depending on the format and the
-program that made them, they can contain:
-
-- **GPS coordinates** of where a photo was taken,
-- **device details**: camera or phone make, model and serial number,
-- **dates** a file was created, edited or printed,
-- **names and accounts** of authors, editors and commenters,
-- **software versions**, computer names and file paths (which often include
-  your user name),
-- **edit history**, tracked changes with deleted text, comments, and
-  thumbnails that can show what you cropped out.
-
-Sharing a file shares all of this.
+Command-line program for Windows, Linux and macOS, written in Python 3.10+
+using only the standard library.
 
 ## How metaex cleans
 
-- **Whitelist.** metaex keeps only what a format needs to show or play the
-  file and drops everything else, including data it doesn't recognize.
-- **No quality loss.** Images are never re-encoded and audio is never
-  decoded: the content is copied byte for byte.
-- **Checked before it exists.** The cleaned copy is written to a temporary
-  file, read again from scratch and compared with the original. Only then
-  is it saved; if anything is wrong, nothing is written.
-- **Your original is never touched** unless you ask (`--in-place`). The
-  cleaned copy is `<name>_clean.<ext>`.
-- **Refuses what it doesn't understand.** Unsupported or damaged files are
-  refused with an explanation, never "cleaned".
-- **Safe with untrusted files.** Every file is treated as hostile: no
-  network access, nothing extracted to disk, and limits on sizes and
-  nesting. See [SECURITY.md](https://github.com/jmendoza167/metadata_extractor/blob/main/SECURITY.md).
+- **Whitelist.** Keeps only what the format needs to show or play the file
+  and drops everything else, including unrecognized data.
+- **No quality loss.** Images, unchanged document parts and audio frames
+  are copied byte for byte without re-encoding (SVG is re-written as text;
+  see [FORMATS.md](https://github.com/jmendoza167/metadata_extractor/blob/main/FORMATS.md)).
+- **Verified and safe.** Copies write to a temp file (`<name>_clean.<ext>`)
+  and are verified before saving; originals stay untouched unless
+  `--in-place` is used, and damaged or unsupported files are refused.
+- **Untrusted-file safety.** No network access, nothing extracted to disk,
+  and bounded sizes and nesting — see
+  [SECURITY.md](https://github.com/jmendoza167/metadata_extractor/blob/main/SECURITY.md).
 
 ## Supported formats
 
@@ -56,12 +37,10 @@ Sharing a file shares all of this.
 | Audio | MP3, WAV, FLAC |
 | Archives | ZIP, TAR, gzip, bzip2, xz (.tar.gz, .tgz, .tar.bz2, .tar.xz, ...) |
 
-`show`, `risk`, `strip` and `verify` work on all of them.
+`show`, `risk`, `strip` and `verify` work on all of them; all other
+formats are refused. See
 [FORMATS.md](https://github.com/jmendoza167/metadata_extractor/blob/main/FORMATS.md)
-explains, format by format, what metaex reads, what it removes, what it
-keeps on purpose and its known limits; `metaex formats` prints a short
-version. Other formats (PDF, HEIC, TIFF, video, legacy .doc/.xls/.ppt,
-password-protected documents, ...) are refused.
+for per-format details and limits, or run `metaex formats`.
 
 ## Install
 
@@ -69,12 +48,7 @@ password-protected documents, ...) are refused.
 pip install metaex
 ```
 
-or, to keep it apart from other Python packages, `pipx install metaex`.
-Then check it works:
-
-```
-metaex --version
-```
+Or `pipx install metaex` to isolate it. Check with `metaex --version`.
 
 ## Quick start
 
@@ -86,14 +60,12 @@ metaex show photo.jpg                                # every field, in detail
 metaex formats                                       # supported formats
 ```
 
-Every command also takes several files and folders (see
-[Many files and folders](#many-files-and-folders)). `metaex <command>
---help` lists every option.
-
-The examples below are real output, made with the sample files of the
-[test suite](https://github.com/jmendoza167/metadata_extractor/blob/main/tests/samples/SAMPLES.md);
-all their metadata is made up. Some long lists are shortened (marked
-`...`).
+Every command also accepts multiple files and folders (see
+[Many files and folders](#many-files-and-folders)); run
+`metaex <command> --help` for all options. Examples below show real
+output on the synthetic
+[test samples](https://github.com/jmendoza167/metadata_extractor/blob/main/tests/samples/SAMPLES.md)
+(long lists shortened with `...`).
 
 ### risk: what does this file reveal?
 
@@ -136,12 +108,11 @@ LOW (28)
 Run "metaex strip photo.jpg" to remove these.
 ```
 
-**Critical** findings point to you or a place (GPS, serial numbers, owner
-and author names, account IDs, local file paths, thumbnails, deleted text,
-hidden data); **high** ones describe you or your devices (make and model,
-dates, software, comments, edit history); **medium** and **low** are
-technical details. On a terminal the levels are colored (`--no-color` or
-the `NO_COLOR` variable turns that off).
+**Critical** findings identify you or a place (GPS, serials, names,
+accounts, paths, thumbnails, deleted text, hidden data); **high**
+describe your devices, dates, software, comments or edit history;
+**medium** and **low** are technical details. Turn colors off with
+`--no-color` or `NO_COLOR`.
 
 ### strip: write a cleaned copy
 
@@ -178,12 +149,9 @@ File timestamps: new (not copied from the original)
 Windows Zone.Identifier stream: none (no download origin attached)
 ```
 
-"Kept by design" is what metaex keeps on purpose because removing it would
-change how the file looks or plays (here the color profile); `--paranoid`
-removes that too.
-
-Documents work the same way, and metaex says loudly what it can't fix for
-you:
+"Kept by design" preserves data needed for appearance or playback (here,
+the color profile); `--paranoid` removes that too. Documents work the
+same way and warn loudly about what metaex cannot fix:
 
 ```
 $ metaex strip letter.docx
@@ -219,16 +187,16 @@ Options for `strip`:
 
 | Option | What it does |
 |--------|--------------|
-| `-o FILE` | where to write the cleaned copy (one file only) |
-| `--output-dir DIR` | write cleaned copies into `DIR`, with their original names |
-| `--overwrite` | replace a cleaned copy that already exists (never an original) |
-| `--in-place` | replace the original, after you type `yes` (`--yes` skips the question); refused for a symbolic link or a file with several hard links, whose other names would keep the original |
+| `-o FILE` | output path (single file only) |
+| `--output-dir DIR` | write cleaned copies into `DIR` with original names |
+| `--overwrite` | replace existing cleaned copies (never originals) |
+| `--in-place` | replace originals (prompts for `yes` unless `--yes`; refused on symlinks and files with multiple hard links) |
 | `--rename` | give the copy a random name, like `img_8f3a2c1d.jpg` |
-| `--paranoid` | also remove what is kept by design: color profiles, MP3 encoder frame, WAV cue points, FLAC cue sheet, SVG title and description |
-| `--no-orientation` | don't keep the image rotation |
-| `--remove-comments` | office documents: remove comments instead of renaming their authors to "Author" |
-| `--deep` | archives: also clean the files inside |
-| `--rebuild-image-data` | PNG: remove data hidden inside the compressed image (pixels stay identical) |
+| `--paranoid` | also strip color profiles, MP3 encoder frame, WAV cue points, FLAC cue sheet, SVG title and description |
+| `--no-orientation` | don't keep EXIF image orientation |
+| `--remove-comments` | Office documents: delete comments instead of renaming authors to `"Author"` |
+| `--deep` | archives: also strip files inside |
+| `--rebuild-image-data` | PNG: recompress image data to drop hidden bytes (pixels stay identical) |
 | `--fixed-time` | set the copy's modified time to 2000-01-01 |
 
 ### verify: check a cleaned file
@@ -247,10 +215,9 @@ Kept by design:
 Image data: matches the original (SHA-256 cbe659a3289989ba9faef835d6493ac530fbf3957ae2cae412e32b2f4308c4cb)
 ```
 
-`verify` works on any supported file, including files cleaned by other
-programs. With `--original` it also checks that the image, drawing,
-document, audio or archive content is the same as the original's. On the
-original itself it says what is left:
+Works on files cleaned by any program; `--original` also checks that
+image, drawing, document, audio or archive content matches. On an
+uncleaned file it lists what remains:
 
 ```
 $ metaex verify photo.jpg
@@ -265,16 +232,14 @@ Leftovers (74):
 
 ### show: every field
 
-`metaex show photo.jpg` lists everything metaex found, section by section,
-with `*` marking sensitive fields, plus file system information (dates,
-size, owner, the Windows "downloaded from the internet" mark) and hashes.
-`--structure` lists the file's segments, chunks or blocks;
-`--extract-thumbnail OUT` saves a JPEG's embedded thumbnail so you can
-compare it with the photo.
+`metaex show photo.jpg` prints every field section by section (`*` marks
+sensitive fields), file system info (dates, size, owner, Windows download
+mark) and hashes. Use `--structure` for segments, chunks or blocks, or
+`--extract-thumbnail OUT` to save a JPEG's embedded thumbnail.
 
 ## Many files and folders
 
-`show`, `risk`, `strip` and `verify` accept several files and folders:
+`show`, `risk`, `strip` and `verify` accept multiple files and folders:
 
 ```
 metaex risk photos --recursive --quiet                 # what a whole folder reveals
@@ -284,7 +249,7 @@ metaex risk photos --recursive --csv > findings.csv    # every finding, for a sp
 metaex strip a.jpg b.png report.docx                   # a_clean.jpg, b_clean.png, ...
 ```
 
-Real output (on Windows the paths are printed with `\`):
+Real output (on Windows, paths use `\`):
 
 ```
 $ metaex strip photos --recursive --output-dir clean
@@ -344,131 +309,101 @@ Files with critical findings (4):
 ...
 ```
 
-- **Which files.** Files you name are always processed. Folders are
-  searched one level deep; `--recursive` (`-r`) includes subfolders. Left
-  out, and listed in the summary: hidden files (`--include-hidden` includes
-  them), `.git`, `node_modules`, virtual environments and similar folders,
-  symbolic links (never followed), metaex's own `*_clean.*` copies, the
-  `--output-dir` folder, and files in formats metaex doesn't support.
-  Files are processed once each, sorted by path.
-- **Where copies go.** Next to each original, or with `--output-dir DIR`
-  into `DIR` with the same folder structure (`photos/2024/beach.jpg` ->
-  `clean/2024/beach.jpg`). A copy that already exists is skipped
-  (`--overwrite` replaces it); metaex never writes over an original.
-  `--in-place` asks once for the whole run.
-- **One bad file never stops the run.** Each file gets an outcome:
-  `cleaned`, `already clean`, `skipped`, `refused` or `error` (`clean` or
-  `not clean` for `verify`, `examined` for `show` and `risk`). Ctrl+C stops
-  after the current file and prints the summary so far.
-- **Checking a folder.** `metaex verify clean --original photos -r` pairs
-  each cleaned file with the original at the same place
-  (`photo_clean.jpg` also pairs with `photo.jpg`) and lists the files
-  without a pair.
-- **`--quiet`** (`-q`) prints only the summary, and the files that were
-  refused or failed.
+- **File discovery.** Named files are always processed; folders search
+  one level deep (`-r`/`--recursive` for subfolders). Skipped and counted
+  in the summary: hidden files (unless `--include-hidden`), `.git`,
+  `node_modules`, virtual environments, symbolic links (never followed),
+  `*_clean.*` copies, `--output-dir`, and unsupported formats. Processed in
+  sorted path order.
+- **Destinations.** Copies go next to originals, or under
+  `--output-dir DIR` preserving folder structure. Existing copies are
+  skipped unless `--overwrite` is passed; `--in-place` asks once per run.
+- **Errors don't stop a run.** Outcomes are `cleaned`, `already clean`,
+  `skipped`, `refused`, `error` (`clean`/`not clean` for `verify`;
+  `examined` for `show` and `risk`). Ctrl+C finishes the current file and
+  prints the summary. Use `-q`/`--quiet` for summary and failures only.
+- **Folder verification.** `metaex verify clean --original photos -r`
+  pairs files by path (`photo_clean.jpg` also pairs with `photo.jpg`) and
+  lists unpaired files.
 
 ## Exit codes
 
 | Code | Meaning |
 |------|---------|
-| 0 | success: the file was examined, cleaned or verified clean |
-| 1 | an error, or a file was refused (damaged, too large, not safe to clean; for `strip` and `verify` also an unsupported format), or the run was interrupted |
+| 0 | success: examined, cleaned, or verified clean |
+| 1 | error, refused file (damaged, oversized, unsafe, or unsupported for `strip`/`verify`), or interrupted |
 | 2 | wrong command-line options |
-| 3 | `verify` found metadata left, or content that differs from `--original` |
+| 3 | `verify` found remaining metadata or content differing from `--original` |
 
-With several files: 1 if any file was refused or failed, else 3 if
-`verify` found a file that is not clean, else 0.
+With multiple files: `1` if any file was refused or failed, else `3` if
+`verify` found an unclean file, else `0`.
 
 ## JSON and CSV
 
-`--json` prints the full result as JSON: one object for a single file, or
-every file with its outcome plus the summary for several.
+`--json` prints the result as JSON (one object for a single file, or every
+file with its outcome plus the summary for several).
 
-`--csv` (for `show`, `risk` and `verify`) prints one row per finding: path,
-format, section, field, value and risk level. The file is UTF-8 with a byte
-order mark, so Excel shows every character correctly. Metadata comes from
-untrusted files, so a cell that starts with `=`, `+`, `-`, `@`, a tab or a
-carriage return gets a leading `'`: spreadsheets then show it as text
-instead of running it as a formula. With several files the progress lines
-and the summary go to stderr, so the output stays valid CSV.
+`--csv` (`show`, `risk`, `verify`) outputs UTF-8 with BOM (`path`,
+`format`, `section`, `field`, `value`, `risk level`) for Excel. Leading
+`=`, `+`, `-`, `@`, tab or carriage return characters are prefixed with `'`
+to block formula injection; in batch mode, progress and summary go to
+stderr so stdout stays valid CSV.
 
 ## Limitations
 
 Removing metadata does not make a file anonymous. What metaex does **not**
 remove or detect:
 
-- **Visible content.** Faces, street signs, screens and reflections in a
-  photo; names and addresses in the text, cells, headers, slides and
-  **speaker notes** of a document; **text inside an image**; voices and
-  background sounds in a recording. That is the content itself, not
-  metadata. So is text hidden in plain sight (white on white, behind an
-  image, under a "redaction" box): it stays, and so do hidden text, hidden
-  sheets and slides (metaex warns about them).
-- **Deleted text in tracked changes.** A document with tracked changes
-  still stores the deleted text. metaex warns loudly but does not accept or
-  reject the changes for you: do that in Word or LibreOffice, save, and run
-  metaex again.
-- **Macros and embedded objects** in office documents are kept as they are;
-  their code and content can hold names, paths and other details. metaex
-  can't check macros, embedded objects, images in formats it doesn't read or
-  other files it doesn't read (such as embedded fonts), so `strip` and
-  `verify` list them as "not checked" and say NOT CLEAN.
-- **Data hidden inside the content.** metaex never decodes images or audio,
-  so data hidden inside the image or sound data itself (steganography,
-  watermarks, camera sensor noise patterns that can link photos to one
-  device) is not found. In particular, these are copied byte for byte and
-  not checked:
-  - **a JPEG's compressed scan data**: bytes added inside it (for example
-    just before the end-of-image marker) are not detected, because finding
-    where the image data really ends would need decoding it;
-  - **MP3 audio frames**: data inside a frame (in its unused or ancillary
-    bits) is not detected;
-  - a **lossy WebP** (VP8) bitstream, the pixels of any image, and the
-    audio **between the first and last FLAC frame** (only those two are
-    parsed).
+- **Visible content.** Faces, street signs, screens and reflections in
+  photos; document text, cells, headers, slides and **speaker notes**;
+  **text inside an image**; voices and background sounds. Text hidden in
+  plain sight (white on white, behind an image, under a "redaction" box)
+  and hidden text, sheets or slides also stay (metaex warns about hidden
+  text, sheets and slides).
+- **Deleted text in tracked changes.** Documents with tracked changes still
+  store deleted text. metaex warns loudly, but you must accept or reject
+  changes in Word or LibreOffice, save, and run metaex again.
+- **Macros and embedded objects.** Kept unchanged in Office documents
+  (they can hold names and paths). Because metaex can't inspect macros,
+  embedded objects, unreadable images or other unread files (such as
+  embedded fonts), `strip` and `verify` list them as "not checked" and
+  report NOT CLEAN.
+- **Data hidden inside the content.** metaex never decodes pixels or
+  audio, so steganography, watermarks and camera sensor noise patterns are
+  not found. Copied byte for byte and unchecked: JPEG compressed scan
+  data (e.g. bytes just before the end-of-image marker), MP3 frame
+  unused/ancillary bits, lossy WebP (VP8) bitstreams, image pixels, and
+  audio between the first and last FLAC frame. Hidden data *around* the
+  content is detected — trailing bytes, padding, between MP3 frames, PNG
+  compressed streams, after GIF LZW end codes or lossless WebP bitstreams
+  — and `strip` removes it or refuses if removal requires re-encoding.
+- **Software traces.** Kept JPEG quantization tables and ZIP compressed
+  entry bytes can hint at the camera or program that made them.
+- **Names of files in archives.** Entry names and order stay intact and
+  can reveal people, projects or user folders (metaex warns on user
+  folders). Without `--deep`, inner files keep their metadata; with
+  `--deep`, unread formats (PDF, plain text, ...) stay unchanged. Unread
+  files, or archives past 3 levels or 1000 files, say NOT CLEAN.
+- **Formats metaex refuses.** PDF, HEIC, TIFF, video, legacy Office
+  (`.doc`, `.xls`, `.ppt`), password-protected documents and the rest
+  listed by `metaex formats` are refused with nothing written.
+- **Metadata added on upload.** Websites, apps and messaging services
+  record their own data (account, IP, upload time) and may re-tag copies;
+  metaex can only clean before a file leaves your computer.
+- **File system metadata.** Dates, owner, permissions, Windows download
+  marks (`Zone.Identifier`), macOS extended attributes, backups, cloud
+  sync, thumbnail caches and older versions live outside the file; the
+  original keeps everything until you delete it.
 
-  Hidden data *around* the content is detected: after the end of an image,
-  in padding, between MP3 frames, in a PNG's compressed stream, after a
-  GIF's LZW end code or a lossless WebP bitstream. `strip` removes it, or
-  refuses the file where removing it would mean re-encoding.
-- **Traces of the software.** A JPEG keeps its quantization tables and a ZIP
-  entry keeps its compressed bytes, which can hint at the camera or program
-  that made them.
-- **Names of files in archives.** Every file inside a cleaned archive keeps
-  its name, and the order of the files is kept. A name can reveal a person,
-  a project or a user folder (metaex warns about user folders). Without
-  `--deep`, the files inside also keep their metadata; with it, formats
-  metaex doesn't read (PDF, plain text, ...) are copied as they are. Files
-  that may hold metadata metaex couldn't check (PDF, files past 3 levels of
-  archives or 1000 files) make `strip` and `verify` say NOT CLEAN.
-- **Formats metaex refuses.** PDF, HEIC, TIFF, video, legacy Office files
-  (.doc, .xls, .ppt), password-protected documents and the other formats
-  `metaex formats` lists are refused, never cleaned: metaex writes nothing
-  and tells you why.
-- **Metadata added when you upload.** A website, app or messaging service
-  records its own data when you upload a file (your account, IP address,
-  upload time) and may add metadata to its copy. metaex can only clean the
-  file before it leaves your computer.
-- **File system metadata outside the file.** The dates, owner and
-  permissions your system keeps about a file, the Windows "downloaded from
-  the internet" mark, macOS extended attributes, backups, synced cloud
-  copies, thumbnail caches and older versions of the original are not part
-  of the file, so metaex can't change them. A cleaned copy is a new file
-  with new dates; the original keeps everything until you delete it.
-
-Each format's own limits are listed in [FORMATS.md](https://github.com/jmendoza167/metadata_extractor/blob/main/FORMATS.md).
+Per-format limits are listed in
+[FORMATS.md](https://github.com/jmendoza167/metadata_extractor/blob/main/FORMATS.md).
 
 ## More
 
-- [FORMATS.md](https://github.com/jmendoza167/metadata_extractor/blob/main/FORMATS.md):
-  what metaex does with each format.
-- [SECURITY.md](https://github.com/jmendoza167/metadata_extractor/blob/main/SECURITY.md):
-  the threat model and how to report a vulnerability privately.
-- [CHANGELOG.md](https://github.com/jmendoza167/metadata_extractor/blob/main/CHANGELOG.md):
-  what changed in each version.
-- [Issues](https://github.com/jmendoza167/metadata_extractor/issues): bug
-  reports and questions. Never attach a personal file; describe the problem
-  or build a test file with made-up data.
+- [FORMATS.md](https://github.com/jmendoza167/metadata_extractor/blob/main/FORMATS.md) — what metaex does with each format
+- [SECURITY.md](https://github.com/jmendoza167/metadata_extractor/blob/main/SECURITY.md) — threat model and private vulnerability reporting
+- [CHANGELOG.md](https://github.com/jmendoza167/metadata_extractor/blob/main/CHANGELOG.md) — what changed in each version
+- [Issues](https://github.com/jmendoza167/metadata_extractor/issues) — bug reports and questions (never attach a personal file; use made-up data)
 
 ## License
 
