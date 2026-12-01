@@ -69,3 +69,18 @@ def test_language_tags_and_filter_references_are_kept():
 def test_unquoted_css_url_is_preserved(url):
     css = "g { fill: " + url + "; /* comment */ }"
     assert svg.scrub_css(css) == css.replace("/* comment */", "/**/")
+
+
+def test_kept_filter_names_are_listed_once_and_capped():
+    from metaex.formats import svg as svg_format
+
+    filters = "".join(f'<filter id="f{i}"><feGaussianBlur result="n{i}"/>'
+                      f'<feOffset in="n{i}" result="shared"/></filter>' for i in range(250))
+    data = ('<svg xmlns="http://www.w3.org/2000/svg">' + filters + "</svg>").encode()
+    section = next(s for s in svg_format.parse(data)["sections"]
+                   if s.key == "svg_rendering_names")
+    pairs = [(f.label.split(" ")[0], f.value) for f in section.fields if f.key != "more"]
+    assert len(pairs) == svg_format.MAX_LISTED and len(set(pairs)) == len(pairs)
+    # 250 result names n0..n249, "shared" once: 251 distinct (name, value) pairs;
+    # the in="nX" references repeat a value under another attribute name: 250 more
+    assert section.get("more").value == f"{501 - svg_format.MAX_LISTED} more not listed"

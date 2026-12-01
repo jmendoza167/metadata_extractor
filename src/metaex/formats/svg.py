@@ -903,6 +903,7 @@ def other_data_sections(doc: Document) -> list[Section]:
                     f"({doc.root.uri or 'none'}): no element of the file is an SVG element",
                     sensitive=True)
     found = 0
+    names_seen: set[tuple[str, str]] = set()  # each distinct name and value once
 
     def add(key: str, label: str, value: str, element: Element) -> None:
         nonlocal found
@@ -919,9 +920,12 @@ def other_data_sections(doc: Document) -> list[Section]:
             problem = svg_attribute_problem(element, name, value)
             if unknown_attribute(element, name) or problem:
                 add(name, f"{name} on <{element.name}>", value, element)
-            elif element.uri == SVG_NS and name in _REPORTED_RENDERING_ATTRIBUTES:
-                rendering.add(f"{name}@{len(rendering.fields) + 1}", f"{name} on <{element.name}>",
-                              value, sensitive=True, note=f"line {element.line}")
+            elif (element.uri == SVG_NS and name in _REPORTED_RENDERING_ATTRIBUTES
+                  and (name, value) not in names_seen):
+                names_seen.add((name, value))
+                if len(names_seen) <= MAX_LISTED:
+                    rendering.add(f"{name}@{len(names_seen)}", f"{name} on <{element.name}>",
+                                  value, sensitive=True, note=f"line {element.line}")
             if name == "style" and scrub_css(value) != value:
                 add("css_comment", "CSS comments in a style attribute", "Comment text present", element)
         style = _style_text(element)
@@ -937,6 +941,9 @@ def other_data_sections(doc: Document) -> list[Section]:
                     " ".join(child.value.split()), element)
     if found > MAX_LISTED:
         section.add("more", "More", f"{found - MAX_LISTED} more not listed")
+    if len(names_seen) > MAX_LISTED:
+        rendering.add("more", "More", f"{len(names_seen) - MAX_LISTED} more not listed",
+                      sensitive=True)
     return [item for item in (section, rendering) if item.fields]
 
 
