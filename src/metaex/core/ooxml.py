@@ -180,6 +180,7 @@ class Package:
     description: str
     warnings: list[str] = field(default_factory=list)
     _xml: dict[str, XmlDocument] = field(default_factory=dict, repr=False)
+    _roots: dict[str, tuple[str, str] | None] = field(default_factory=dict, repr=False)
 
     # -- parts -----------------------------------------------------------------------
 
@@ -210,8 +211,25 @@ class Package:
             self._xml[name] = parse_xml(self.archive.read(name), name)
         return self._xml[name]
 
+    def root(self, name: str) -> tuple[str, str] | None:
+        """root_name() of an entry (cached); None if it can't be read."""
+        if name not in self._roots:
+            try:
+                self._roots[name] = root_name(self.archive.read(name))
+            except MalformedFileError:
+                self._roots[name] = None
+        return self._roots[name]
+
     def type_of(self, part: str) -> str | None:
-        return self.content_types.type_of(part)
+        """A part's content type. Parts that hold names (ROOT_TYPES) are
+        recognized by what they are, not by the type the file declares:
+        programs find them by their relationship and show them anyway."""
+        declared = self.content_types.type_of(part)
+        name = self.entry_name(part)
+        if declared is None or name is None or not (
+                name.lower().endswith(XML_SUFFIXES) or declared.lower().endswith("xml")):
+            return declared
+        return ROOT_TYPES.get(self.root(name), declared)
 
     # -- relationships ------------------------------------------------------------------
 
@@ -423,37 +441,32 @@ def shorten(text: str, limit: int = MAX_VALUE_CHARS) -> str:
     return text if len(text) <= limit else text[:limit] + f"... ({len(text)} characters)"
 
 
-def _part_by_rel_or_type(pkg: Package, rel_types: tuple[str, ...], content_type: str,
-                         default: str) -> str | None:
-    for r in pkg.rels(""):
-        if r.type in rel_types and not r.external and r.part is not None and pkg.has(r.part):
-            return pkg.entry_name(r.part)
-    found = pkg.parts_of_type(content_type)
-    if found:
-        return found[0]
-    return pkg.entry_name(default)
+def _parts_by_rel_or_type(pkg: Package, rel_types: tuple[str, ...], content_type: str,
+                          default: str) -> list[str]:
+    """Every such part (a file should have one, but a second one holds names too)."""
+    found = [pkg.entry_name(r.part) for r in pkg.rels("")
+             if r.type in rel_types and not r.external and r.part is not None]
+    found += pkg.parts_of_type(content_type)
+    found = found or [pkg.entry_name(default)]
+    return [n for n in dict.fromkeys(found) if n is not None]
 
 
-def core_part(pkg: Package) -> str | None:
-    """docProps/core.xml (wherever the package keeps it), or None."""
-    return _part_by_rel_or_type(pkg, (CORE_PROPERTIES, CORE_PROPERTIES_OLD), CORE_TYPE,
-                                "docProps/core.xml")
+def core_parts(pkg: Package) -> list[str]:
+    """docProps/core.xml (wherever the package keeps it)."""
+    return _parts_by_rel_or_type(pkg, (CORE_PROPERTIES, CORE_PROPERTIES_OLD), CORE_TYPE,
+                                 "docProps/core.xml")
 
 
-def app_part(pkg: Package) -> str | None:
-    """docProps/app.xml (wherever the package keeps it), or None."""
-    return _part_by_rel_or_type(pkg, (EXTENDED_PROPERTIES,), APP_TYPE, "docProps/app.xml")
+def app_parts(pkg: Package) -> list[str]:
+    """docProps/app.xml (wherever the package keeps it)."""
+    return _parts_by_rel_or_type(pkg, (EXTENDED_PROPERTIES,), APP_TYPE, "docProps/app.xml")
 
 
 def core_section(pkg: Package) -> Section | None:
     """The core properties: author, last editor, dates, revision, title, ...
     Elements metaex doesn't know are listed too, by name."""
-    part = core_part(pkg)
-    if part is None:
-        return None
-    root = pkg.xml(part).root
     section = Section("office_core", "Document properties")
-    for e in root.elements():
+    for e in (e for part in core_parts(pkg) for e in pkg.xml(part).root.elements()):
         key, label = CORE_FIELDS.get((e.uri, e.local), (f"other.{e.local}", e.name))
         value = shorten(" ".join(e.text().split()) if key != "description" else e.text())
         if value == "" and key != "description":
@@ -477,12 +490,8 @@ def vector_values(element: XmlElement) -> list[str]:
 def app_section(pkg: Package) -> Section | None:
     """The extended ("app") properties: application and version, company,
     manager, template, total editing time, counts, ..."""
-    part = app_part(pkg)
-    if part is None:
-        return None
-    root = pkg.xml(part).root
     section = Section("office_app", "Application properties")
-    for e in root.elements():
+    for e in (e for part in app_parts(pkg) for e in pkg.xml(part).root.elements()):
         label = APP_LABELS.get(e.local, e.name) if e.uri == EP_NS else e.name
         key = e.local if e.uri == EP_NS else f"other.{e.local}"
         vector = e.child(VT_NS, "vector")
@@ -512,14 +521,14 @@ SENSITIVITY_PREFIX = "MSIP_Label_"
 MAX_LISTED = 200
 
 
-def custom_part(pkg: Package) -> str | None:
-    return _part_by_rel_or_type(pkg, (CUSTOM_PROPERTIES,), CUSTOM_TYPE, "docProps/custom.xml")
+def custom_parts(pkg: Package) -> list[str]:
+    return _parts_by_rel_or_type(pkg, (CUSTOM_PROPERTIES,), CUSTOM_TYPE, "docProps/custom.xml")
 
 
-def label_info_part(pkg: Package) -> str | None:
+def label_info_parts(pkg: Package) -> list[str]:
     """docMetadata/LabelInfo.xml: where newer Office versions keep sensitivity labels."""
-    return _part_by_rel_or_type(pkg, (LABEL_INFO_REL,), LABEL_INFO_TYPE,
-                                "docMetadata/LabelInfo.xml")
+    return _parts_by_rel_or_type(pkg, (LABEL_INFO_REL,), LABEL_INFO_TYPE,
+                                 "docMetadata/LabelInfo.xml")
 
 
 def _limited(section: Section, total: int) -> None:
@@ -533,8 +542,7 @@ def custom_sections(pkg: Package) -> list[Section]:
     section of their own."""
     custom = Section("office_custom", "Custom properties")
     labels = Section("office_labels", "Sensitivity labels")
-    part = custom_part(pkg)
-    if part is not None:
+    for part in custom_parts(pkg):
         props = [e for e in pkg.xml(part).root.elements() if e.local == "property"]
         for e in props:
             name = e.get("name") or "(no name)"
@@ -545,8 +553,7 @@ def custom_sections(pkg: Package) -> list[Section]:
                 target.add(f"property.{name}", name, value, sensitive=True)
         _limited(custom, sum(1 for e in props
                              if not (e.get("name") or "").startswith(SENSITIVITY_PREFIX)))
-    info = label_info_part(pkg)
-    if info is not None:
+    for info in label_info_parts(pkg):
         for n, e in enumerate((x for x in pkg.xml(info).root.iter() if x.local == "label"), 1):
             details = ", ".join(f"{k.split(':', 1)[-1]}={v}" for k, v in e.attrs
                                 if not k.startswith("xmlns"))
@@ -785,21 +792,54 @@ in another namespace is data metaex doesn't read (see unread_parts())."""
 VML_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.vmlDrawing"
 
 
+_W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+_W15 = "http://schemas.microsoft.com/office/word/2012/wordml"
+_W16 = "http://schemas.microsoft.com/office/word/"
+_S = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+_TC = "http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments"
+_P = "http://schemas.openxmlformats.org/presentationml/2006/main"
+_P188 = "http://schemas.microsoft.com/office/powerpoint/2018/8/main"
+_OFFICE_TYPE = "application/vnd.openxmlformats-officedocument."
+
+ROOT_TYPES: dict[tuple[str, str] | None, str] = {
+    (CP_NS, "coreProperties"): CORE_TYPE,
+    (EP_NS, "Properties"): APP_TYPE,
+    (CUSTOM_NS, "Properties"): CUSTOM_TYPE,
+    (_W, "comments"): _OFFICE_TYPE + "wordprocessingml.comments+xml",
+    (_W15, "people"): _OFFICE_TYPE + "wordprocessingml.people+xml",
+    (_W15, "commentsEx"): _OFFICE_TYPE + "wordprocessingml.commentsExtended+xml",
+    (_W16 + "2016/wordml/cid", "commentsIds"): _OFFICE_TYPE + "wordprocessingml.commentsIds+xml",
+    (_W16 + "2018/wordml/cex", "commentsExtensible"):
+        _OFFICE_TYPE + "wordprocessingml.commentsExtensible+xml",
+    (_S, "comments"): _OFFICE_TYPE + "spreadsheetml.comments+xml",
+    (_S, "externalLink"): _OFFICE_TYPE + "spreadsheetml.externalLink+xml",
+    (_S, "connections"): _OFFICE_TYPE + "spreadsheetml.connections+xml",
+    (_TC, "ThreadedComments"): "application/vnd.ms-excel.threadedcomments+xml",
+    (_TC, "personList"): "application/vnd.ms-excel.person+xml",
+    (_P, "cmAuthorLst"): _OFFICE_TYPE + "presentationml.commentAuthors+xml",
+    (_P, "cmLst"): _OFFICE_TYPE + "presentationml.comments+xml",
+    (_P188, "authorLst"): "application/vnd.ms-powerpoint.authors+xml",
+    (_P188, "cmLst"): "application/vnd.ms-powerpoint.comments+xml",
+}
+"""Root element -> content type of the parts that hold names, dates or paths."""
+
+
 class _RootFound(Exception):
     pass
 
 
-def root_namespace(data: bytes) -> str | None:
-    """The namespace URI of an XML part's root element ("" if it has none),
-    or None if the part is not well-formed XML. Reads only up to the root
+def root_name(data: bytes) -> tuple[str, str] | None:
+    """(namespace URI, name) of an XML part's root element ("" if it has no
+    namespace), or None if the part is not well-formed XML. Reads only up to the root
     element's start tag."""
     import xml.parsers.expat
 
-    found: list[str] = []
+    found: list[tuple[str, str]] = []
     parser = xml.parsers.expat.ParserCreate(namespace_separator=" ")
 
     def start(name: str, _attrs) -> None:
-        found.append(name.rsplit(" ", 1)[0] if " " in name else "")
+        uri, _, local = name.rpartition(" ")
+        found.append((uri, local))
         raise _RootFound
 
     def refuse(*_args) -> None:
@@ -839,7 +879,7 @@ def unread_parts(pkg: Package) -> list[tuple[str, str]]:
         if name.lower().endswith(XML_SUFFIXES) or ctype.endswith("xml"):
             if ctype == VML_CONTENT_TYPE or name.lower().endswith(".vml"):
                 continue
-            uri = root_namespace(pkg.read(name))
+            uri, _local = pkg.root(name) or (None, None)
             if uri and uri.startswith(KNOWN_XML_NAMESPACES):
                 continue
             out.append((name, "XML part metaex doesn't read "
@@ -1035,7 +1075,8 @@ def structure_section(pkg: Package) -> Section:
     section = Section("structure", "Package parts")
     for e in pkg.archive.entries[:MAX_LISTED * 5]:
         method = {0: "stored", 8: "deflated"}.get(e.method, str(e.method))
-        section.add(e.name, e.name, f"{pkg.type_of(e.name) or '-'}, {e.size} bytes ({method})")
+        section.add(e.name, e.name, f"{pkg.content_types.type_of(e.name) or '-'}, {e.size} bytes "
+                    f"({method})")
     if len(pkg.archive.entries) > MAX_LISTED * 5:
         section.add("more", "More", f"{len(pkg.archive.entries) - MAX_LISTED * 5} more")
     return section
@@ -1261,15 +1302,12 @@ def strip_properties(ed: PackageEditor) -> None:
     namespace declarations); remove custom.xml and the sensitivity label
     part (docMetadata/LabelInfo.xml)."""
     pkg = ed.pkg
-    for part in (core_part(pkg), app_part(pkg)):
-        if part is None:
-            continue
+    for part in core_parts(pkg) + app_parts(pkg):
         root = pkg.xml(part).root
         if root.children:
             ed.editor(part).set_content(root, "")
-    for part in (custom_part(pkg), label_info_part(pkg)):
-        if part is not None:
-            ed.remove_part(part)
+    for part in custom_parts(pkg) + label_info_parts(pkg):
+        ed.remove_part(part)
 
 
 def custom_xml_props_part(pkg: Package, item: str) -> str | None:

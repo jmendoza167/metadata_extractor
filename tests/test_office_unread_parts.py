@@ -94,11 +94,11 @@ def test_empty_parts_hold_nothing():
 
 @pytest.mark.parametrize("data, expected", [
     (b'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>',
-     "http://schemas.openxmlformats.org/wordprocessingml/2006/main"),
-    (b"<root/>", ""),
+     ("http://schemas.openxmlformats.org/wordprocessingml/2006/main", "document")),
+    (b"<root/>", ("", "root")),
     (b"not xml", None),
     (b'<?xml version="1.0" encoding="UTF-A"?><a/>', None),
     (b'<!DOCTYPE a [<!ENTITY e "x">]><a>&e;</a>', None),
 ])
-def test_root_namespace(data, expected):
-    assert core_ooxml.root_namespace(data) == expected
+def test_root_name(data, expected):
+    assert core_ooxml.root_name(data) == expected

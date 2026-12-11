@@ -284,11 +284,11 @@ def _pair_digest(original: Package, cleaned: Package, name: str) -> tuple[str, s
 
 def removable_parts(pkg: Package) -> set[str]:
     """Parts of an original that strip may remove."""
-    from metaex.core.ooxml import (custom_part, custom_xml_parts, custom_xml_props_part,
-                                   label_info_part, printer_settings_parts, thumbnail_parts)
+    from metaex.core.ooxml import (custom_parts, custom_xml_parts, custom_xml_props_part,
+                                   label_info_parts, printer_settings_parts, thumbnail_parts)
 
     out = set(pkg.unreferenced()) | set(thumbnail_parts(pkg)) | set(printer_settings_parts(pkg))
-    out |= {p for p in (custom_part(pkg), label_info_part(pkg)) if p is not None}
+    out |= set(custom_parts(pkg)) | set(label_info_parts(pkg))
     for item in custom_xml_parts(pkg):
         out.add(item)
         props = custom_xml_props_part(pkg, item)

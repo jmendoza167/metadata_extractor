@@ -7,7 +7,7 @@ import pytest
 from helpers.ooxml import (APP_TYPE, CORE_TYPE, JANE_APP, JANE_CORE, app_xml, core_xml, docx,
                            pptx, with_properties, xlsx)
 from metaex.core.errors import MalformedFileError
-from metaex.core.ooxml import app_part, app_section, core_part, core_section, open_package
+from metaex.core.ooxml import app_parts, app_section, core_parts, core_section, open_package
 
 
 def fields(section):
@@ -49,8 +49,8 @@ def test_empty_values_are_skipped_but_whitespace_in_descriptions_kept():
 
 def test_no_properties():
     pkg = open_package(docx().build())
-    assert core_part(pkg) is None and core_section(pkg) is None
-    assert app_part(pkg) is None and app_section(pkg) is None
+    assert core_parts(pkg) == [] and core_section(pkg) is None
+    assert app_parts(pkg) == [] and app_section(pkg) is None
 
 
 def test_properties_found_by_content_type_and_default_name():
@@ -58,8 +58,8 @@ def test_properties_found_by_content_type_and_default_name():
     pkg.add("props/core.xml", core_xml({"creator": "Jane Doe"}), CORE_TYPE)
     pkg.add("docProps/app.xml", app_xml({"Company": "Example Corp"}, titles=()))
     opened = open_package(pkg.build())
-    assert core_part(opened) == "props/core.xml"
-    assert app_part(opened) == "docProps/app.xml"
+    assert core_parts(opened) == ["props/core.xml"]
+    assert app_parts(opened) == ["docProps/app.xml"]
     assert fields(app_section(opened)) == {"Company": "Example Corp"}
 
 

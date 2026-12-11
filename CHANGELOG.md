@@ -41,6 +41,10 @@ All notable changes to metaex are listed here. The format follows
   tRNS and acTL chunks.
 - WebP: `strip` sets the reserved bits of animation frames and alpha chunks
   to zero; they could hold hidden data.
+- Office documents: `strip` kept the names in comments, people and
+  properties parts that declare an unusual content type, and in a second
+  properties part, and `verify` called the file CLEAN. These parts are now
+  recognized by what they hold.
 
 ### Changed
 
