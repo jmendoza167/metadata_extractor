@@ -50,6 +50,9 @@ All notable changes to metaex are listed here. The format follows
 - OpenDocument: images written into the document's XML, pictures after the
   1000th and damaged pictures were not examined, but `verify` could still
   say CLEAN. They are now "not checked" items, and the verdict is NOT CLEAN.
+- ZIP archives: an entry marked as a folder, pipe or device could hold a
+  whole file that metaex never examined, and `verify` called the archive
+  CLEAN. Such archives are now refused, like TAR archives already were.
 
 ### Changed
 

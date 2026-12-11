@@ -172,6 +172,9 @@ def members(archive: ZipArchive) -> list[Member]:
     out = []
     for entry in archive.entries:
         kind = entry_kind(entry)
+        if kind not in (FILE, SYMLINK) and entry.size:
+            # its contents would be copied or called clean without a look
+            raise MalformedFileError(f"ZIP {kind} entry {entry.name!r} has contents; refused")
         member = Member(entry.name.rstrip("/"), kind, entry.size,
                         system=OS_NAMES.get(entry.created_by >> 8,
                                             f"system {entry.created_by >> 8}"))

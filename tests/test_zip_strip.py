@@ -7,6 +7,7 @@ import zlib
 
 import pytest
 
+from helpers import jpeg
 from helpers.appledouble import sample_appledouble
 from helpers.zip import (DEFLATED, FLAG_ENCRYPTED, Entry, build_zip, dos_stamp, extra,
                          ntfs_times, unix_ids, unix_times)
@@ -156,3 +157,18 @@ def test_damaged_archives_are_refused(data):
 def test_empty_archive():
     cleaned = zipformat.strip(build_zip([], comment=b"empty"))
     assert open_archive(cleaned).names() == [] and open_archive(cleaned).comment == b""
+
+
+@pytest.mark.parametrize("mode", [0o40755, 0o10644, 0o20644, 0o140644])
+def test_folders_and_devices_with_contents_are_refused(mode):
+    """Their contents were never examined, and verify said CLEAN."""
+    photo = jpeg.sample_photo()
+    data = build_zip([Entry("docs", photo, created_by=3 << 8 | 20, external_attr=mode << 16)])
+    for command in (zipformat.parse, zipformat.strip, zipformat.verify_details):
+        with pytest.raises(MalformedFileError, match="has contents"):
+            command(data)
+
+
+def test_a_folder_entry_without_a_slash_is_kept():
+    data = build_zip([Entry("docs", created_by=3 << 8 | 20, external_attr=0o40755 << 16)])
+    assert open_archive(zipformat.strip(data)).names() == ["docs"]

@@ -527,7 +527,8 @@ Extension: `.zip`.
 
 - **strip removes** entry times, comments, extra fields, operating system
   files and hidden data. Entries keep their compressed bytes as they are.
-- **Refused**: ZIP archives with encrypted entries, and signed archives
+- **Refused**: ZIP archives with encrypted entries or with folders, pipes
+  or devices that hold data, and signed archives
   (cleaning would break the signature), including Java and Android
   packages (see [Refused formats](#refused-formats)).
 - **Known limits**: a cleaned ZIP says it was made on Unix (where
