@@ -98,6 +98,9 @@ All notable changes to metaex are listed here. The format follows
   instead of stopping with an internal error.
 - `show` and `risk` no longer take minutes on an audio tag or archive
   comment with a very long word (the search for e-mail addresses).
+- A small crafted SVG, Office or OpenDocument file with thousands of XML
+  namespaces could use gigabytes of memory, and an SVG with many CDATA
+  sections kept metaex busy for minutes.
 
 ## [0.1.1] - 2026-11-30
 

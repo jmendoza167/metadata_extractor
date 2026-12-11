@@ -1,6 +1,8 @@
 """SVG: the kitchen sink, editor styles, refusals and random mutations."""
 
 import random
+import time
+import tracemalloc
 
 import pytest
 
@@ -159,3 +161,27 @@ def test_mutations_either_raise_or_produce_clean_output():
     # Most mutations break the XML (or the embedded base64), so fewer stay
     # strippable than for binary formats.
     assert stripped > 25
+
+
+def test_thousands_of_namespaces_do_not_use_gigabytes_of_memory():
+    """Every element had its own copy of all the namespaces in scope."""
+    declared = " ".join(f'xmlns:a{i}="u{i}"' for i in range(3000))
+    start = f'<svg xmlns="http://www.w3.org/2000/svg" {declared}>'
+    tracemalloc.start()
+    svg.parse_document((start + "<g/>" * 3000 + "</svg>").encode())
+    with pytest.raises(MalformedFileError, match="too many namespaces"):
+        svg.parse_document((start + "".join(f'<g xmlns:b="{i}"/>' for i in range(3000))
+                            + "</svg>").encode())
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert peak < 100 * 1024 * 1024
+
+
+def test_many_cdata_sections_are_joined_in_linear_time():
+    data = ('<svg xmlns="http://www.w3.org/2000/svg"><text>a' + "<![CDATA[0123456789abcdef]]>" * 150_000
+            + "b<!--c-->d</text></svg>").encode()
+    start = time.perf_counter()
+    (text,) = svg.parse_document(data).root.children
+    assert time.perf_counter() - start < 10
+    assert [(type(n).__name__, len(n.value)) for n in text.children] == [
+        ("Text", 1), ("Text", 2_400_000), ("Text", 1), ("Comment", 1), ("Text", 1)]

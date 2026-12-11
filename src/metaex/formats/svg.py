@@ -34,6 +34,7 @@ from metaex.core import filetype, xmp
 from metaex.core.paths import local_paths, user_name  # noqa: F401 (part of this module's API)
 from metaex.core.errors import MalformedFileError
 from metaex.core.result import Section
+from metaex.core.xmldoc import Namespaces
 
 MAX_SVG_SIZE = 64 * 1024 * 1024
 MAX_ELEMENTS = 500_000
@@ -540,12 +541,21 @@ class _Builder:
         self.declaration: tuple[str, str | None, int] | None = None
         self.count = 0
         self.in_cdata = False
+        self.namespaces = Namespaces()
+        self.text_parts: list[str] = []
+        """Pieces of the text node being read, joined once when it ends."""
         self.doctype: tuple[str, str, str, int] | None = None
 
     def _line(self) -> int:
         return self.parser.CurrentLineNumber
 
+    def end_text(self) -> None:
+        if self.text_parts:
+            self.stack[-1].children[-1].value = "".join(self.text_parts)
+            self.text_parts = []
+
     def start(self, name: str, attr_list: list[str]) -> None:
+        self.end_text()
         self.count += 1
         if self.count > MAX_ELEMENTS:
             raise MalformedFileError(f"SVG has more than {MAX_ELEMENTS} elements")
@@ -553,12 +563,8 @@ class _Builder:
             raise MalformedFileError(f"SVG elements are nested more than {MAX_DEPTH} deep")
         attrs = list(zip(attr_list[0::2], attr_list[1::2]))
         parent = self.stack[-1] if self.stack else None
-        ns = dict(parent.ns) if parent is not None else {"xml": XML_NS}
-        for key, value in attrs:
-            if key == "xmlns":
-                ns[""] = value
-            elif key.startswith("xmlns:"):
-                ns[key[6:]] = value
+        ns = self.namespaces.scope(parent.ns if parent is not None else self.namespaces.root,
+                                   attrs)
         element = Element(name, attrs, self._line(), ns, parent=parent)
         for qname in [name] + [k for k, _v in attrs if not is_namespace_declaration(k)]:
             if ":" in qname and qname.split(":", 1)[0] not in ns:
@@ -571,18 +577,20 @@ class _Builder:
         self.stack.append(element)
 
     def end(self, _name: str) -> None:
+        self.end_text()
         self.stack.pop()
 
     def chars(self, data: str) -> None:
         if not self.stack:
             return  # whitespace outside the root element (expat rejects anything else)
         children = self.stack[-1].children
-        if children and isinstance(children[-1], Text) and children[-1].cdata == self.in_cdata:
-            children[-1].value += data
-        else:
-            children.append(Text(data, self.in_cdata))
+        if not self.text_parts or children[-1].cdata != self.in_cdata:
+            self.end_text()
+            children.append(Text("", self.in_cdata))
+        self.text_parts.append(data)
 
     def _misc(self, node: Comment | PI) -> None:
+        self.end_text()
         if self.stack:
             self.stack[-1].children.append(node)
         elif self.root is None:

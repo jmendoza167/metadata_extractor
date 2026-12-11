@@ -25,10 +25,41 @@ from metaex.core.errors import MalformedFileError
 
 MAX_ELEMENTS = 1_000_000
 MAX_DEPTH = 256
+MAX_NAMESPACES = 2_000_000
+"""Namespaces in scope, added up over the elements that change them."""
 XML_NS = "http://www.w3.org/XML/1998/namespace"
 
 _DECLARED_ENCODING = re.compile(rb"""^(?:\xef\xbb\xbf)?<\?xml[^>]*?encoding\s*=\s*["']([^"']+)["']""")
 _UTF8_NAMES = {b"utf-8", b"utf8", b"us-ascii", b"ascii"}
+
+
+class Namespaces:
+    """The namespaces in scope for each element of a document.
+
+    Elements that declare none share their parent's, and elements of one
+    parent with the same declarations share theirs. The others need a copy,
+    so their total size is limited: a small file could declare thousands of
+    namespaces and have thousands of elements change them.
+    """
+
+    def __init__(self) -> None:
+        self.root = {"xml": XML_NS}
+        self._scopes: dict[tuple, dict[str, str]] = {}
+        self._size = 0
+
+    def scope(self, parent: dict[str, str], attrs: list[tuple[str, str]]) -> dict[str, str]:
+        """Prefix -> URI ("" is the default namespace) for an element with
+        ``attrs`` inside ``parent``."""
+        declared = tuple((name[6:], uri) for name, uri in attrs if is_namespace_declaration(name))
+        if not declared:
+            return parent
+        key = (id(parent), declared)
+        if key not in self._scopes:
+            self._size += len(parent) + len(declared)
+            if self._size > MAX_NAMESPACES:
+                raise MalformedFileError("the XML declares too many namespaces; refused")
+            self._scopes[key] = {**parent, **dict(declared)}
+        return self._scopes[key]
 
 
 class XmlText:
@@ -232,6 +263,7 @@ class _Builder:
         self.parser = parser
         self.data = data
         self.what = what
+        self.namespaces = Namespaces()
         self.stack: list[XmlElement] = []
         self.root: XmlElement | None = None
         self.prolog: list = []
@@ -247,14 +279,8 @@ class _Builder:
                                      "deep")
         attrs = list(zip(attr_list[0::2], attr_list[1::2]))
         parent = self.stack[-1] if self.stack else None
-        ns = parent.ns if parent is not None else {"xml": XML_NS}
-        if any(is_namespace_declaration(k) for k, _v in attrs):
-            ns = dict(ns)  # copied only where declarations change it
-            for key, value in attrs:
-                if key == "xmlns":
-                    ns[""] = value
-                elif key.startswith("xmlns:"):
-                    ns[key[6:]] = value
+        ns = self.namespaces.scope(parent.ns if parent is not None else self.namespaces.root,
+                                   attrs)
         pos = self.parser.CurrentByteIndex
         element = XmlElement(name, attrs, ns, parent, pos, self.parser.CurrentLineNumber)
         for qname in [name] + [k for k, _v in attrs if not is_namespace_declaration(k)]:
