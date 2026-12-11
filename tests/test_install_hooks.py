@@ -58,6 +58,16 @@ def test_installing_twice_is_harmless(repo):
 
 
 @needs_git
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no executable bit")
+def test_installing_again_makes_the_hook_executable(repo):
+    """git ignores a hook without the executable bit: nothing was scanned."""
+    install_hooks.install(repo)
+    hook_path(repo).chmod(0o644)
+    assert install_hooks.install(repo)[0] == 0
+    assert hook_path(repo).stat().st_mode & stat.S_IXUSR
+
+
+@needs_git
 def test_refuses_to_overwrite_a_different_hook(repo):
     hook = hook_path(repo)
     hook.parent.mkdir(parents=True, exist_ok=True)

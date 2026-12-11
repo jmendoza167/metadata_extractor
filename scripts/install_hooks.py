@@ -70,6 +70,12 @@ def hooks_dir(cwd: Path) -> Path:
     return path if path.is_absolute() else (cwd / path)
 
 
+def make_executable(hook: Path) -> None:
+    """git skips a hook that is not executable, and only prints a hint."""
+    mode = os.stat(hook).st_mode
+    os.chmod(hook, mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+
+
 def install(cwd: Path) -> tuple[int, str]:
     """Install the hook; return (exit code, message)."""
     directory = hooks_dir(cwd)
@@ -77,6 +83,7 @@ def install(cwd: Path) -> tuple[int, str]:
     if hook.exists():
         existing = hook.read_bytes().replace(b"\r\n", b"\n")
         if existing == HOOK_SCRIPT.encode("ascii"):
+            make_executable(hook)
             return 0, f"pre-commit hook already installed: {hook}"
         return 1, (f"install_hooks: {hook} already exists with different content; "
                    "refusing to overwrite it. Review it and remove it yourself if you "
@@ -84,8 +91,7 @@ def install(cwd: Path) -> tuple[int, str]:
     directory.mkdir(parents=True, exist_ok=True)
     with open(hook, "xb") as f:  # exclusive create: never clobber a file
         f.write(HOOK_SCRIPT.encode("ascii"))
-    mode = os.stat(hook).st_mode
-    os.chmod(hook, mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    make_executable(hook)
     return 0, f"installed pre-commit hook: {hook}"
 
 
