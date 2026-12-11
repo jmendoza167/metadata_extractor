@@ -251,16 +251,17 @@ def printer_setup_text(value: str) -> str:
     return f"{len(raw)} bytes" + (f" ({', '.join(names[:4])})" if names else "")
 
 
-def settings_items(pkg: OdfPackage) -> list[tuple[str, XmlElement]]:
-    """(name, config-item) of the printer, data source and rsid settings in
-    settings.xml."""
-    if not pkg.has("settings.xml"):
-        return []
+def settings_items(pkg: OdfPackage) -> list[tuple[str, str, XmlElement]]:
+    """(file, name, config-item) of the printer, data source and rsid settings
+    in settings.xml (and in embedded objects' settings.xml)."""
     out = []
-    for e in pkg.xml("settings.xml").find_all(CONFIG_NS, "config-item"):
-        name = e.get("name", CONFIG_NS) or ""
-        if name in PRINTER_ITEMS + DATA_SOURCE_ITEMS + RSID_ITEMS:
-            out.append((name, e))
+    for part in pkg.names():
+        if posixpath.basename(part) != "settings.xml":
+            continue
+        for e in pkg.xml(part).find_all(CONFIG_NS, "config-item"):
+            name = e.get("name", CONFIG_NS) or ""
+            if name in PRINTER_ITEMS + DATA_SOURCE_ITEMS + RSID_ITEMS:
+                out.append((part, name, e))
     return out
 
 
@@ -268,18 +269,21 @@ def settings_sections(pkg: OdfPackage) -> list[Section]:
     printer = Section("printer_settings", "Printer settings")
     data = Section("odf_settings", "Application settings")
     rsids = Section("revision_ids", "Revision IDs (rsids)")
-    for name, e in settings_items(pkg):
+    for part, name, e in settings_items(pkg):
         value = e.text()
         if not value.strip():
             continue
+        folder = posixpath.dirname(part)
+        key = f"{folder}:{name}" if folder else name
+        label = f"{folder}: " if folder else ""
         if name == "PrinterSetup":
-            printer.add(name, "Printer setup", printer_setup_text(value), sensitive=True)
+            printer.add(key, f"{label}Printer setup", printer_setup_text(value), sensitive=True)
         elif name in PRINTER_ITEMS:
-            printer.add(name, name, shorten(value), sensitive=True)
+            printer.add(key, label + name, shorten(value), sensitive=True)
         elif name in DATA_SOURCE_ITEMS:
-            data.add(name, name, shorten(value), sensitive=True)
+            data.add(key, label + name, shorten(value), sensitive=True)
         else:
-            rsids.add(name, f"{name} (settings.xml)", value)
+            rsids.add(key, f"{name} ({part})", value)
     count = 0
     for part in pkg.content_names():
         for e in pkg.xml(part).iter():
@@ -765,10 +769,11 @@ def strip_meta(ed: OdfEditor) -> None:
 
 
 def strip_settings(ed: OdfEditor) -> None:
-    """Remove the printer (name and driver setup) and the rsids from settings.xml."""
-    for name, element in settings_items(ed.pkg):
+    """Remove the printer (name and driver setup) and the rsids from settings.xml
+    (and from embedded objects' settings.xml)."""
+    for part, name, element in settings_items(ed.pkg):
         if name in STRIPPED_SETTINGS:
-            ed.editor("settings.xml").remove(element)
+            ed.editor(part).remove(element)
 
 
 def anonymize(ed: OdfEditor, remove_comments: bool) -> None:
@@ -911,7 +916,7 @@ def kept_warnings(pkg: OdfPackage) -> list[str]:
     if found:
         out.append(f"kept {len(found)} external link(s) (e.g. {shorten(found[0][2], 80)}); they "
                    "are part of the document, and opening it may contact those addresses")
-    data_sources = [name for name, _e in settings_items(pkg) if name in DATA_SOURCE_ITEMS]
+    data_sources = [name for _part, name, _e in settings_items(pkg) if name in DATA_SOURCE_ITEMS]
     if data_sources:
         out.append("kept the mail merge data source settings (" + ", ".join(data_sources)
                    + "); they name a database registered in LibreOffice")

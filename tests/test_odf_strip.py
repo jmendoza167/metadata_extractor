@@ -6,7 +6,7 @@ import pytest
 
 from helpers import jpeg
 from helpers.macros import only_macros
-from helpers.odf import Document, kitchen_sink, with_meta
+from helpers.odf import Document, content_xml, kitchen_sink, settings_xml, with_meta
 from helpers.zip import Entry, build_zip
 from metaex.core import odf
 from metaex.core.errors import CannotCleanError
@@ -174,3 +174,18 @@ def test_meta_of_embedded_objects_is_emptied():
     assert b"Jane" not in open_odf(cleaned).read("Object 1/meta.xml")
     assert verify(cleaned, original, filename="x.odt").clean
     assert odf.MANIFEST
+
+
+def test_the_printer_in_an_embedded_objects_settings_is_shown_and_removed():
+    """Regression: only the document's own settings.xml was read, and LibreOffice
+    formulas store the printer in theirs; verify called the file CLEAN."""
+    doc = Document("odt")
+    doc.add("Object 1/content.xml", content_xml("odt"), "text/xml")
+    doc.add("Object 1/settings.xml", settings_xml(), "text/xml")
+    data = doc.build()
+    (printer,) = [s for s in odt_format.parse(data)["sections"] if s.key == "printer_settings"]
+    assert printer.get("Object 1:PrinterName").value == "HP LaserJet Example"
+    cleaned = odt_format.strip(data)
+    assert b"LaserJet" in data and b"LaserJet" not in cleaned
+    result = verify(cleaned, data)
+    assert result.clean and result.image_data_match is True

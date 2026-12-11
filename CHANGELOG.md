@@ -45,6 +45,8 @@ All notable changes to metaex are listed here. The format follows
   properties parts that declare an unusual content type, and in a second
   properties part, and `verify` called the file CLEAN. These parts are now
   recognized by what they hold.
+- OpenDocument: `strip` kept the printer name in the settings of embedded
+  objects (such as formulas), and `verify` called the file CLEAN.
 
 ### Changed
 
