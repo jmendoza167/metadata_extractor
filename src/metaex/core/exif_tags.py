@@ -214,6 +214,14 @@ SENSITIVE_NAMES = {
 }
 
 
+def is_gps_name(name: str) -> bool:
+    """A position, however the program spells it: GPSLatitude (Exif),
+    GpsLatitude and GpsLongtitude (DJI drones), Latitude (Skydio drones)."""
+    name = name.lower()
+    return name.startswith("gps") or any(
+        word in name for word in ("latitude", "longitude", "longtitude"))
+
+
 def is_sensitive_name(name: str) -> bool:
     """Sensitive if it identifies a person, device or software, or is a date/time."""
     return (

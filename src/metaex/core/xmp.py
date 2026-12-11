@@ -17,6 +17,7 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 
 from metaex.core.errors import MalformedFileError
+from metaex.core.exif_tags import is_gps_name
 from metaex.core.result import Section
 
 MAX_XMP_SIZE = 16 * 1024 * 1024
@@ -168,12 +169,13 @@ def _segments(path: str) -> list[str]:
 
 
 def _is_gps(path: str) -> bool:
-    return any(name.startswith("GPS") for name in _segments(path))
+    return any(is_gps_name(name) for name in _segments(path))
 
 
 def is_sensitive_path(path: str) -> bool:
     return any(
-        name in SENSITIVE_NAMES or name.startswith("GPS") or "Date" in name
+        name in SENSITIVE_NAMES or is_gps_name(name) or "Date" in name
+        or name.endswith("SerialNumber")
         for name in _segments(path)
     )
 

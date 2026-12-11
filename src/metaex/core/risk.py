@@ -70,6 +70,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from metaex.core.exif_tags import is_gps_name
 from metaex.core.report import format_value
 from metaex.core.result import Section
 
@@ -91,10 +92,8 @@ CRITICAL_FIELDS = {
     ("photoshop", "0x040c"),
     ("photoshop", "0x0409"),
 }
-CRITICAL_NAMES = {
-    "BodySerialNumber", "LensSerialNumber", "SerialNumber", "CameraSerialNumber",
-    "InternalSerialNumber", "CameraOwnerName", "OwnerName",
-}
+CRITICAL_NAMES = {"CameraOwnerName", "OwnerName"}
+"""Besides positions (is_gps_name) and every name ending in "SerialNumber"."""
 
 # -- high ------------------------------------------------------------------------------
 HIGH_SECTIONS = {"mark_of_the_web", "comments",
@@ -428,7 +427,8 @@ def classify(section_key: str, field_key: str, label: str = "", value: str = "")
         return MEDIUM if (section_key, field_key) in MEDIUM_FIELDS else LOW
     names = _names(section_key, field_key, label)
     if (section_key in CRITICAL_SECTIONS or (section_key, field_key) in CRITICAL_FIELDS
-            or any(n in CRITICAL_NAMES or n.startswith("GPS") for n in names)):
+            or any(n in CRITICAL_NAMES or n.endswith("SerialNumber") or is_gps_name(n)
+                   for n in names)):
         return CRITICAL
     if (section_key in HIGH_SECTIONS
             or any(n in HIGH_NAMES or n.startswith("XP") or _is_date(n) for n in names)):

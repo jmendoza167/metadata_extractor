@@ -53,6 +53,8 @@ All notable changes to metaex are listed here. The format follows
 - ZIP archives: an entry marked as a folder, pipe or device could hold a
   whole file that metaex never examined, and `verify` called the archive
   CLEAN. Such archives are now refused, like TAR archives already were.
+- `risk` rated the position and serial number that DJI and Skydio drones
+  write in XMP as low, and `show` did not mark them. They are now critical.
 
 ### Changed
 

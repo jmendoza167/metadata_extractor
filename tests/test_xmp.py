@@ -4,6 +4,7 @@ import pytest
 
 from helpers.jpeg import SAMPLE_XMP
 from metaex.core.errors import MalformedFileError
+from metaex.core.risk import classify
 from metaex.core.xmp import parse_xmp
 
 
@@ -112,3 +113,19 @@ def test_the_number_of_properties_is_capped():
     found, warnings = props(RDF.format("".join(f"<a:x{n}/>" for n in range(10_001))))
     assert len(found) == 10_000
     assert warnings == ["XMP has more than 10000 properties; the rest are not shown"]
+
+
+@pytest.mark.parametrize("uri, name", [
+    ("http://www.dji.com/drone-dji/1.0/", "GpsLatitude"),
+    ("http://www.dji.com/drone-dji/1.0/", "GpsLongtitude"),  # spelled so by DJI
+    ("http://www.dji.com/drone-dji/1.0/", "DroneSerialNumber"),
+    ("https://www.skydio.com/drone-skydio/1.0/", "Latitude")])
+def test_positions_and_serial_numbers_of_drones(uri, name):
+    """Drones write them in XMP under their own names."""
+    packet = (f'<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+              f'<rdf:Description xmlns:drone="{uri}" drone:{name}="+48.8584"/></rdf:RDF>')
+    result = parse_xmp(packet.encode())
+    (prop,) = result.properties
+    assert prop.sensitive
+    assert classify("xmp", prop.path, prop.path, prop.value) == "critical"
+    assert bool(result.warnings) == (name != "DroneSerialNumber")
