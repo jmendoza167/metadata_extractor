@@ -482,3 +482,23 @@ def test_unreadable_entry_is_listed():
     f = fields_of(build_tiff([(0x010F, ASCII, 100, struct.pack("<I", 5000))]))
     assert f["Make"].value == "(not readable)"
     assert "outside" in f["Make"].note
+
+
+def test_many_entries_sharing_one_large_value_are_bounded():
+    """Regression: 1000 entries pointing at the same bytes used 1000 times their
+    memory (a 200 KB file took 200 MB with only 200 entries)."""
+    size = 2 * 1024 * 1024
+    entries = b"".join(struct.pack("<HHII", 0x9000 + n, SHORT, size // 2, 8) for n in range(1000))
+    tiff = (b"II*\x00" + struct.pack("<I", 8 + size) + bytes(size)
+            + struct.pack("<H", 1000) + entries + bytes(4))
+    (ifd0,) = parse_tiff(tiff).ifds
+    assert len(ifd0.entries) == 1000
+    assert [e.error is None for e in ifd0.entries[:5]] == [True] * 4 + [False]
+    assert all("share the same bytes" in e.error for e in ifd0.entries[4:])
+
+
+def test_exposure_time_too_small_to_invert():
+    """Regression: 1 / 5e-324 is infinite, and rounding it raised OverflowError."""
+    tiff = build_tiff(exif=[(0x829A, DOUBLE, 5e-324)])
+    (section,) = exif_sections(parse_tiff(tiff))
+    assert section.get("ExposureTime").value == "4.94066e-324 s"

@@ -16,6 +16,7 @@ from typing import Any, Callable
 
 from metaex.core import exif_tags
 from metaex.core.errors import MalformedFileError
+from metaex.core.inflate import Budget
 from metaex.core.reader import ByteReader
 from metaex.core.result import Section
 
@@ -65,6 +66,9 @@ def parse_tiff_header(tiff: bytes) -> TiffHeader:
 
 MAX_IFDS = 32
 MAX_ENTRIES_PER_IFD = 1000
+SHARED_VALUES = 4
+"""Entries may point at the same bytes, so the values read may add up to more
+than the data: to at most this many times its size (and at least 1 MiB)."""
 
 BYTE, ASCII, SHORT, LONG, RATIONAL, SBYTE, UNDEFINED, SSHORT, SLONG, SRATIONAL, FLOAT, DOUBLE = range(1, 13)
 IFD_TYPE = 13  # TIFF-EP: a LONG that points to an IFD
@@ -247,6 +251,7 @@ def parse_tiff(tiff: bytes, sub_ifd_tags: dict[int, str] | None = None) -> TiffS
     tiff = bytes(tiff)
     header = parse_tiff_header(tiff)
     reader = ByteReader(tiff, header.byte_order)
+    budget = Budget(max(1024 * 1024, SHARED_VALUES * len(tiff)))
     result = TiffStructure(header, tiff)
     visited: set[int] = set()
     # (name, offset, position in the main IFD chain or None for sub-IFDs)
@@ -264,7 +269,8 @@ def parse_tiff(tiff: bytes, sub_ifd_tags: dict[int, str] | None = None) -> TiffS
             continue
         visited.add(offset)
         try:
-            ifd = _read_ifd(reader, _unique_name(result, name), offset, result.warnings)
+            ifd = _read_ifd(reader, _unique_name(result, name), offset, result.warnings,
+                            budget)
         except MalformedFileError as exc:
             result.warnings.append(f"{name} at offset {offset} could not be read: {exc}")
             continue
@@ -294,7 +300,8 @@ def _unique_name(result: TiffStructure, name: str) -> str:
     return f"{name} ({n})"
 
 
-def _read_ifd(reader: ByteReader, name: str, offset: int, warnings: list[str]) -> Ifd:
+def _read_ifd(reader: ByteReader, name: str, offset: int, warnings: list[str],
+              budget: Budget) -> Ifd:
     reader.seek(offset)
     count = reader.u16(f"{name} entry count")
     to_read = count
@@ -309,7 +316,7 @@ def _read_ifd(reader: ByteReader, name: str, offset: int, warnings: list[str]) -
         except MalformedFileError:
             warnings.append(f"{name} is truncated: only {i} of {count} entries present")
             return ifd
-        entry = _read_entry(reader, entry_reader)
+        entry = _read_entry(reader, entry_reader, budget)
         if entry.error:
             warnings.append(f"{name} tag 0x{entry.tag:04X}: {entry.error}")
         ifd.entries.append(entry)
@@ -321,7 +328,7 @@ def _read_ifd(reader: ByteReader, name: str, offset: int, warnings: list[str]) -
     return ifd
 
 
-def _read_entry(tiff: ByteReader, er: ByteReader) -> IfdEntry:
+def _read_entry(tiff: ByteReader, er: ByteReader, budget: Budget) -> IfdEntry:
     tag = er.u16("tag")
     typ = er.u16("type")
     count = er.u32("count")
@@ -342,6 +349,11 @@ def _read_entry(tiff: ByteReader, er: ByteReader) -> IfdEntry:
             entry.error = (f"value of {size} bytes at offset {offset} is outside the "
                            f"EXIF data ({len(tiff)} bytes)")
             return entry
+        if size > budget.remaining:
+            entry.error = (f"value of {size} bytes not read: too many values share the same "
+                           "bytes of the EXIF data")
+            return entry
+        budget.remaining -= size
         entry.raw = tiff.sub(offset, size, "value").read(size)
     entry.value = decode_value(typ, count, entry.raw, tiff.endian)
     return entry
@@ -539,7 +551,7 @@ def format_exposure_time(value: Any) -> Any:
     seconds = _as_float(value)
     if seconds is None or not 0 < seconds < float("inf"):
         return format_generic(value)
-    if seconds < 1:
+    if seconds < 1 and 1 / seconds < float("inf"):
         return f"1/{round(1 / seconds)} s"
     return f"{seconds:g} s"
 

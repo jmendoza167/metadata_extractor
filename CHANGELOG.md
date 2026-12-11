@@ -45,6 +45,9 @@ All notable changes to metaex are listed here. The format follows
 - `show` no longer hangs on a PNG with many text chunks of the same name.
 - On Windows, `strip --in-place` on a read-only file left a hidden temporary
   file (the cleaned copy) next to it.
+- Small crafted files could use gigabytes of memory, because many entries
+  pointed at the same bytes: EXIF values (a tiny exposure time also stopped
+  metaex with an internal error).
 
 ## [0.1.1] - 2026-11-30
 
