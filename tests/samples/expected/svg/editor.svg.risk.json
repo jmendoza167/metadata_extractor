@@ -1,12 +1,18 @@
 {
   "path": "svg/editor.svg",
   "summary": {
-    "critical": 1,
-    "high": 23,
+    "critical": 2,
+    "high": 22,
     "medium": 1,
     "low": 0
   },
   "findings": [
+    {
+      "level": "critical",
+      "section": "Editor data",
+      "label": "inkscape:export-filename",
+      "value": "C:\\Users\\jane.doe\\Pictures\\floor plan.png"
+    },
     {
       "level": "critical",
       "section": "Local file paths",
@@ -84,12 +90,6 @@
       "section": "Editor data",
       "label": "sodipodi:docname",
       "value": "floor plan.svg"
-    },
-    {
-      "level": "high",
-      "section": "Editor data",
-      "label": "inkscape:export-filename",
-      "value": "C:\\Users\\jane.doe\\Pictures\\floor plan.png"
     },
     {
       "level": "high",

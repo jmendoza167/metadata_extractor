@@ -66,6 +66,9 @@ All notable changes to metaex are listed here. The format follows
   information, people tagged by photo programs, original file names and
   earlier document IDs as high. They were low, although `show` marked some
   of them as sensitive.
+- `risk` rates a file path that names a user (`C:\Users\jane\...`,
+  `/home/jane/...`) as critical in images and audio files too, as it did in
+  documents and archives.
 
 ### Fixed
 

@@ -83,7 +83,7 @@ All are 16×12 RGB images. Their zlib data is written as uncompressed
 | File | How it was made | Metadata | Risk |
 |---|---|---|---|
 | `svg/clean.svg` | Written by the generator | None | 0 / 0 / 0 / 0 |
-| `svg/editor.svg` | Written by the generator, in the style Inkscape saves | RDF metadata (creator with an email, date), Inkscape and Sodipodi editor data, an export path `C:\Users\jane.doe\...` that reveals a user name, comments, a title | 1 / 23 / 1 / 0 |
+| `svg/editor.svg` | Written by the generator, in the style Inkscape saves | RDF metadata (creator with an email, date), Inkscape and Sodipodi editor data, an export path `C:\Users\jane.doe\...` that reveals a user name, comments, a title | 2 / 22 / 1 / 0 |
 | `svg/doctype_svg11.svg` | Written by the generator | The standard SVG 1.1 DOCTYPE (strip removes it) and a title | 0 / 0 / 1 / 1 |
 | `svg/embedded_jpeg.svg` | Written by the generator | `jpeg/gps_camera.jpg` embedded as a `data:` URI; strip cleans the embedded photo too | 12 / 15 / 5 / 7 |
 

@@ -33,6 +33,11 @@ def user_name(path: str) -> str | None:
     return m.group(1) if m else None
 
 
+def names_user(text: str) -> bool:
+    """True if ``text`` holds a local file path inside a user's folder."""
+    return any(user_name(p) for p in local_paths(text))
+
+
 def server_name(path: str) -> str | None:
     """The server of a network (UNC) path: \\\\<server>\\share or file://<server>/share."""
     m = _UNC_SERVER.match(urllib.parse.unquote(path))

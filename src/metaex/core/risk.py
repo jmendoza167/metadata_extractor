@@ -7,7 +7,8 @@ Levels:
 - critical: reveals where you were, hidden extra images or files, or
   identifies your exact device or you by name (GPS, thumbnails, MPF images,
   data after the end of the image or hidden inside the image data, serial
-  numbers, owner name, local file paths in SVG, which reveal user names)
+  numbers, owner name, local file paths in SVG, and everywhere a file path
+  that names a user)
 - high: identifies device model, dates, authors, keywords, software, edit
   history and document IDs, download origin, comments, PNG text chunks, AI generation
   data (prompts, settings), PNG modification time, Content Credentials (C2PA),
@@ -71,6 +72,7 @@ import re
 from dataclasses import dataclass
 
 from metaex.core.exif_tags import is_gps_name
+from metaex.core.paths import names_user
 from metaex.core.report import format_value
 from metaex.core.result import Section
 
@@ -360,7 +362,6 @@ DOWNLOAD_ATTRIBUTES = ("com.apple.quarantine", "kMDItemWhereFroms")
 def _archive_level(section_key: str, field_key: str, value: str) -> str:
     """Level of a field in an archive section (see ARCHIVE_SECTIONS)."""
     from metaex.core.archive import link_user
-    from metaex.core.paths import local_paths, user_name
 
     if _EMAIL.search(value) or _EMAIL.search(field_key):
         return CRITICAL
@@ -368,7 +369,7 @@ def _archive_level(section_key: str, field_key: str, value: str) -> str:
         return CRITICAL if any(a in field_key for a in DOWNLOAD_ATTRIBUTES) else LOW
     if section_key == "archive_links":
         return CRITICAL if link_user(value) else LOW
-    if any(user_name(p) for p in local_paths(value)):
+    if names_user(value):
         return CRITICAL
     # gzip files with several members number their fields: "mtime.2"
     level = ARCHIVE_FIELDS.get((section_key, field_key.split(".", 1)[0]))
@@ -377,12 +378,8 @@ def _archive_level(section_key: str, field_key: str, value: str) -> str:
     return ARCHIVE_SECTIONS[section_key] or LOW
 
 
-def _office_level(section_key: str, field_key: str, value: str) -> str:
+def _office_level(section_key: str, field_key: str) -> str:
     """Level of a field in an Office section (see OFFICE_SECTIONS)."""
-    from metaex.core.paths import local_paths, user_name
-
-    if any(user_name(p) for p in local_paths(value)):
-        return CRITICAL  # a file path that names a user
     for key in (field_key, field_key.rsplit(".", 1)[-1], field_key.split(".", 1)[0],
                 field_key.rsplit(":", 1)[-1]):
         level = OFFICE_FIELDS.get((section_key, key))
@@ -422,15 +419,17 @@ def _is_date(name: str) -> bool:
 
 
 def classify(section_key: str, field_key: str, label: str = "", value: str = "") -> str:
-    """Risk level of one field (``value`` is its displayed value; Office, audio
-    and archive sections look at it, for file paths that name a user and
-    e-mail addresses)."""
-    if section_key in OFFICE_SECTIONS:
-        return _office_level(section_key, field_key, value)
-    if section_key in AUDIO_SECTIONS:
-        return _audio_level(section_key, field_key, value)
+    """Risk level of one field (``value`` is its displayed value: a file path
+    that names a user is critical in every format, and so are e-mail
+    addresses in audio files and archives)."""
     if section_key in ARCHIVE_SECTIONS:
         return _archive_level(section_key, field_key, value)
+    if names_user(value):
+        return CRITICAL
+    if section_key in OFFICE_SECTIONS:
+        return _office_level(section_key, field_key)
+    if section_key in AUDIO_SECTIONS:
+        return _audio_level(section_key, field_key, value)
     if section_key == "icc":
         # ICC fields share names with personal fields (Description, Copyright) but
         # describe a color profile; only the device fields can fingerprint, and

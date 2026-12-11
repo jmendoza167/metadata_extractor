@@ -259,3 +259,13 @@ def test_every_name_shown_as_sensitive_is_at_least_medium():
     ("photoshop", "0x040b", "0x040B URL")])
 def test_names_of_people_and_files_are_high(section, key, label):
     assert classify(section, key, label) == HIGH
+
+
+@pytest.mark.parametrize("section, key", [
+    ("xmp", "xmpMM:Ingredients[1]/stRef:filePath"), ("exif", "ImageDescription"),
+    ("text", "Comment"), ("comments", "comment_1"), ("id3v2", "TIT2"), ("wav_info", "ISFT"),
+    ("office_core", "title")])
+def test_a_path_that_names_a_user_is_critical_in_every_format(section, key):
+    assert classify(section, key, key, r"C:\Users\janedoe\beach.psd") == CRITICAL
+    assert classify(section, key, key, "/home/janedoe/beach.psd") == CRITICAL
+    assert classify(section, key, key, r"C:\photos\beach.psd") != CRITICAL
