@@ -1,5 +1,7 @@
 """Risk levels of audio metadata (the rules in core/risk.py)."""
 
+import time
+
 import pytest
 
 from helpers import audiotags as at
@@ -87,3 +89,10 @@ def test_a_kitchen_sink_mp3():
     levels = {(f.section_key, f.field_key): f.level for f in findings}
     assert levels[("id3v2", "TPE1")] == HIGH and levels[("id3v2", "TSSE")] == MEDIUM
     assert levels[("audio_pictures", "picture_1")] == HIGH
+
+
+def test_a_very_long_value_is_searched_for_addresses_in_linear_time():
+    start = time.perf_counter()
+    assert classify("id3v2", "TIT2", "Title", "a" * 300_000) == "medium"
+    assert classify("id3v2", "TIT2", "Title", "a" * 300_000 + "@example.com") == "critical"
+    assert time.perf_counter() - start < 5

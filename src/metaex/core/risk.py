@@ -275,7 +275,8 @@ _audio_names(LOW, (
     "MIDI_PITCH_FRACTION, SMPTE_FORMAT, SMPTE_OFFSET"))
 _AUDIO_LOW_PREFIXES = ("REPLAYGAIN", "MP3GAIN", "R128_", "ITUNNORM", "ITUNSMPB", "ITUNPGAP")
 _AUDIO_HIGH_PREFIXES = ("COVER ART",)
-_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+# The lookbehind starts each try at the start of a word: linear on long values.
+_EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 
 
 def _audio_name(section_key: str, field_key: str) -> str:

@@ -87,6 +87,8 @@ All notable changes to metaex are listed here. The format follows
   `strip` on Office and OpenDocument files with an internal error.
 - `strip` refuses a ZIP archive with a file name too long to write again,
   instead of stopping with an internal error.
+- `show` and `risk` no longer take minutes on an audio tag or archive
+  comment with a very long word (the search for e-mail addresses).
 
 ## [0.1.1] - 2026-11-30
 
