@@ -102,12 +102,16 @@ def _attributes(data: bytes, start: int, out: AppleDouble) -> None:
     count = r.u16("attribute count")
     if count > MAX_ATTRS:
         raise MalformedFileError(f"AppleDouble file has {count} attributes")
+    left = len(data)
     for _ in range(count):
         offset, length = r.u32("attribute offset"), r.u32("attribute length")
         r.skip(2, "attribute flags")
         name_len = r.u8("attribute name length")
         raw = r.read(name_len, "attribute name")
         name = raw.split(b"\x00", 1)[0].decode("utf-8", errors="replace")
+        left -= length
+        if left < 0:
+            raise MalformedFileError("AppleDouble attributes share the same bytes")
         value = ByteReader(data, "big").sub(offset, length, f"attribute {name}").read(length)
         out.xattrs.append((name, value))
         r.seek((r.tell() + 3) & ~3)  # entries are aligned to 4 bytes
@@ -205,6 +209,8 @@ MAX_OBJECTS = 10_000
 MAX_DEPTH = 16
 MAX_VISITS = 50_000
 """Objects read at most (one object can be used many times)."""
+MAX_READ = 4 * 1024 * 1024
+"""Bytes of strings and data read at most, counting an object each time it is used."""
 _CF_EPOCH = datetime(2001, 1, 1, tzinfo=timezone.utc)
 
 
@@ -228,10 +234,10 @@ def parse_bplist(data: bytes):
     offsets_reader = r.sub(table, count * offset_size, "property list offset table")
     offsets = [int.from_bytes(offsets_reader.read(offset_size), "big") for _ in range(count)]
     limit = len(data) - 32
-    visits = 0
+    visits = total = 0
 
     def obj(index: int, depth: int, path: frozenset):
-        nonlocal visits
+        nonlocal visits, total
         visits += 1
         if visits > MAX_VISITS:
             raise MalformedFileError("property list refers to its objects too many times")
@@ -265,6 +271,10 @@ def parse_bplist(data: bytes):
             if m >> 4 != 0x1:
                 raise MalformedFileError("property list has a bad length")
             size = int.from_bytes(o.read(1 << (m & 0xF)), "big")
+        if kind in (0x4, 0x5, 0x6):
+            total += size
+            if total > MAX_READ:
+                raise MalformedFileError("property list refers to its objects too many times")
         if kind == 0x4:
             return o.read(size)
         if kind == 0x5:

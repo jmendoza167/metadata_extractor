@@ -130,3 +130,26 @@ def test_bplist_bad_reference_is_refused():
 
 def test_damaged_where_froms_is_described_as_damaged():
     assert ad.describe(WHERE_FROMS, b"bplist00" + bytes(10)).startswith("damaged")
+
+
+def test_bplist_using_one_long_string_many_times_is_refused():
+    """Regression: each use kept its own copy (an 80 KB file took 240 MB)."""
+    count, size = 5000, 60_000
+    objects = [b"\xaf\x11" + struct.pack(">H", count) + b"\x00\x01" * count,
+               b"\x5f\x11" + struct.pack(">H", size) + b"A" * size]
+    body = b"bplist00" + b"".join(objects)
+    offsets = [8, 8 + len(objects[0])] + [8] * (count - 2)
+    data = (body + b"".join(struct.pack(">I", at) for at in offsets) + bytes(6)
+            + struct.pack(">BBQQQ", 4, 2, count, 0, len(body)))
+    with pytest.raises(MalformedFileError, match="too many times"):
+        ad.parse_bplist(data)
+
+
+def test_attributes_sharing_the_same_bytes_are_bounded():
+    """Regression: 1000 attributes could each copy the whole file."""
+    data = appledouble([(f"a{n}", b"") for n in range(100)], resource_fork=bytes(10_000))
+    for n in range(100):  # every (empty) value becomes the same 5000 bytes
+        at = data.index(struct.pack(">HB", 0, len(f"a{n}") + 1) + f"a{n}\x00".encode())
+        data = data[:at - 8] + struct.pack(">II", len(data) - 5000, 5000) + data[at:]
+    found = ad.parse_appledouble(data)
+    assert "share the same bytes" in found.error and 0 < len(found.xattrs) < 5
