@@ -914,13 +914,40 @@ def _chunk_bytes(data: bytes, chunk: Chunk) -> bytes:
     return data[chunk.offset : chunk.end]
 
 
+def image_chunk_problem(structure: PngStructure) -> str | None:
+    """The first repeated or wrongly sized image chunk: one that can hold
+    data no decoder uses (fcTL and the image data are checked elsewhere)."""
+    if not structure.chunks or len(structure.chunks[0].data) != 13:
+        return None  # an invalid IHDR is reported by itself
+    color = structure.chunks[0].data[9]
+    colors = 256
+    seen: set[str] = set()
+    for chunk in structure.chunks:
+        size = chunk.length
+        if chunk.type == "PLTE":
+            ok = size % 3 == 0 and size <= 768
+            colors = size // 3
+        elif chunk.type == "tRNS":
+            ok = size <= colors if color == 3 else size == {0: 2, 2: 6}.get(color)
+        elif chunk.type in ("acTL", "IEND"):
+            ok = size == (8 if chunk.type == "acTL" else 0)
+        else:
+            continue
+        if not ok:
+            return f"{chunk.type} chunk at offset {chunk.offset} has a wrong length ({size} bytes)"
+        if chunk.type in seen:
+            return f"second {chunk.type} chunk at offset {chunk.offset}"
+        seen.add(chunk.type)
+    return None
+
+
 def checked_structure(data: bytes) -> PngStructure:
     """Walk a PNG for stripping or verification: anything malformed raises.
 
     Unlike parse(), which reports what it can of a damaged file, this
-    refuses truncated files, bad CRCs, files without IHDR, IDAT or IEND, and
-    critical chunks metaex doesn't know (dropping those could break the
-    image).
+    refuses truncated files, bad CRCs, files without IHDR, IDAT or IEND,
+    repeated or wrongly sized image chunks, and critical chunks metaex
+    doesn't know (dropping those could break the image).
     """
     structure = walk_chunks(data)
     if structure.error:
@@ -940,6 +967,9 @@ def checked_structure(data: bytes) -> PngStructure:
             raise MalformedFileError(f"second IHDR chunk at offset {chunk.offset}")
     if structure.first("IDAT") is None:
         raise MalformedFileError("no image data (IDAT) found")
+    problem = image_chunk_problem(structure)
+    if problem is not None:
+        raise MalformedFileError(problem)
     return structure
 
 
@@ -1280,6 +1310,9 @@ def parse(data: bytes | bytearray | memoryview) -> dict:
     data = bytes(data)
     structure = walk_chunks(data)
     warnings = list(structure.warnings)
+    problem = image_chunk_problem(structure)
+    if problem is not None:
+        warnings.append(f"{problem}; it may hold hidden data")
     budget = Budget()  # shared by all compressed text and the ICC profile
     sections: list[Section] = []
     sections += text_sections(structure, budget, warnings)

@@ -270,3 +270,35 @@ def test_damaged_original_is_reported():
     d = png.verify_details(png.strip(make_png()), make_png(iend=False))
     assert d["image_data_match"] is None
     assert "original is not a complete, undamaged PNG" in d["problems"][0]
+
+
+def colored_png(color: int, *before: bytes, end: bytes = b"") -> bytes:
+    channels = {0: 1, 2: 3, 3: 1, 6: 4}[color]
+    header = struct.pack(">IIBBBBB", 1, 1, 8, color, 0, 0, 0)
+    return (SIGNATURE + chunk("IHDR", header) + b"".join(before)
+            + chunk("IDAT", zlib.compress(bytes(1 + channels))) + chunk("IEND", end))
+
+
+PLTE = chunk("PLTE", bytes(6))
+
+
+@pytest.mark.parametrize("good, bad", [
+    (colored_png(0), colored_png(0, end=b"Jane Doe")),
+    (colored_png(0, chunk("tRNS", bytes(2))), colored_png(0, chunk("tRNS", b"Jane Doe"))),
+    (colored_png(2, chunk("tRNS", bytes(6))), colored_png(2, chunk("tRNS", b"Jane Doe"))),
+    (colored_png(3, PLTE, chunk("tRNS", bytes(2))),
+     colored_png(3, PLTE, chunk("tRNS", b"Jane Doe"))),
+    (colored_png(3, PLTE), colored_png(3, PLTE, PLTE)),
+    (colored_png(3, PLTE), colored_png(3, chunk("PLTE", bytes(6) + b"Jane"))),
+    (colored_png(3, PLTE), colored_png(3, chunk("PLTE", bytes(768) + b"Jane D"))),
+    (colored_png(6, PLTE), colored_png(6, PLTE, chunk("tRNS", b"Jane Doe"))),
+    (colored_png(0, actl(1)), colored_png(0, chunk("acTL", bytes(8) + b"Jane Doe"))),
+])
+def test_data_in_repeated_or_wrongly_sized_image_chunks_is_refused(good, bad):
+    """Regression: strip copied these chunks as they were, and verify said CLEAN."""
+    assert png.strip(good) == good
+    assert not any("hidden data" in w for w in png.parse(good)["warnings"])
+    with pytest.raises(MalformedFileError, match="wrong length|second"):
+        png.strip(bad)
+    assert any("may hold hidden data" in w for w in png.parse(bad)["warnings"])
+    assert png.verify_details(bad)["problems"]

@@ -122,7 +122,8 @@ Extension: `.png`.
 - **verify** compares IHDR, PLTE, tRNS, the joined IDAT data and the APNG
   frame chunks (or, after `--rebuild-image-data`, the decompressed pixels).
 - **Refused**: a bad CRC, a missing IEND, critical chunks metaex doesn't
-  know, image data that is too short or invalid, hidden data in APNG frames
+  know, image data that is too short or invalid, image chunks (PLTE, tRNS,
+  acTL, IEND) that are repeated or have a wrong length, hidden data in APNG frames
   (it can't be rebuilt), and images whose decompressed data would be larger
   than 1 GiB: they are not checked for hidden data, so `show` warns and
   `verify` says NOT CLEAN.

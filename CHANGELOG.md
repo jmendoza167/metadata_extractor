@@ -37,6 +37,8 @@ All notable changes to metaex are listed here. The format follows
   scan headers, restart interval) was kept by `strip`, and `verify` called
   the file CLEAN. `show` now warns about it and `strip` refuses the file, as
   JPEG decoders do.
+- PNG: the same for data in an IEND chunk and in repeated or oversized PLTE,
+  tRNS and acTL chunks.
 
 ### Changed
 
