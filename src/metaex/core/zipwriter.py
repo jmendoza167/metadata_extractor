@@ -77,7 +77,8 @@ def new(name: str, data: bytes, method: int = DEFLATED, mode: int | None = None)
 def write_zip(entries: Iterable[OutEntry], first: tuple[str, ...] = ()) -> bytes:
     """The archive of ``entries``; names in ``first`` (if present) come first,
     in that order. Raises ValueError for duplicate names, a "mimetype" entry
-    that is compressed, or an archive too large for plain (non-ZIP64) ZIP."""
+    that is compressed, a name longer than 65535 bytes, or an archive too
+    large for plain (non-ZIP64) ZIP."""
     items = list(entries)
     names = [e.name for e in items]
     if len(set(names)) != len(names):
@@ -94,6 +95,8 @@ def write_zip(entries: Iterable[OutEntry], first: tuple[str, ...] = ()) -> bytes
     date, time = NO_TIME
     for e in items:
         name = e.name.encode("utf-8")
+        if len(name) > 0xFFFF:
+            raise ValueError(f"the name of an entry is too long in UTF-8 ({len(name)} bytes)")
         flags = 0 if e.name.isascii() else FLAG_UTF8
         offset = len(out)
         if max(offset, e.size, len(e.payload)) > MAX_SIZE:

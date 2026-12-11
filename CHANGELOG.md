@@ -85,6 +85,8 @@ All notable changes to metaex are listed here. The format follows
   showing other bytes as the thumbnail.
 - A comment or change dated at the very start or end of the calendar stopped
   `strip` on Office and OpenDocument files with an internal error.
+- `strip` refuses a ZIP archive with a file name too long to write again,
+  instead of stopping with an internal error.
 
 ## [0.1.1] - 2026-11-30
 

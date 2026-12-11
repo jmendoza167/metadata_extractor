@@ -172,3 +172,10 @@ def test_folders_and_devices_with_contents_are_refused(mode):
 def test_a_folder_entry_without_a_slash_is_kept():
     data = build_zip([Entry("docs", created_by=3 << 8 | 20, external_attr=0o40755 << 16)])
     assert open_archive(zipformat.strip(data)).names() == ["docs"]
+
+
+def test_a_name_too_long_once_written_as_utf8_is_refused():
+    """60000 bytes in the old IBM PC code page are 180000 bytes in UTF-8."""
+    data = build_zip([Entry(b"\xb0" * 60000, b"x")])
+    with pytest.raises(MalformedFileError, match="too long"):
+        zipformat.strip(data)
