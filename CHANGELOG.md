@@ -33,6 +33,10 @@ All notable changes to metaex are listed here. The format follows
 - FLAC: `strip` kept data hidden after the end of a cue sheet's texts and in
   unused seek points, and `verify` called the file CLEAN. It is now shown,
   reported and removed.
+- JPEG: data hidden after the values of an image segment (tables, frame and
+  scan headers, restart interval) was kept by `strip`, and `verify` called
+  the file CLEAN. `show` now warns about it and `strip` refuses the file, as
+  JPEG decoders do.
 
 ### Changed
 

@@ -82,7 +82,8 @@ Extensions: `.jpg`, `.jpeg`, `.jpe`, `.jfif`.
 - **verify** compares the image data (frame, tables and scan data) with the
   original by SHA-256.
 - **Refused**: truncated files, unusual variants (hierarchical JPEG,
-  extension markers).
+  extension markers), and tables or headers that hold more bytes than their
+  values need (hidden data; JPEG decoders refuse them too).
 - **Known limits**: the quantization tables are kept as they are and can
   hint at the camera or software that made the file. Data hidden inside the
   compressed image data (steganography) can't be detected or removed

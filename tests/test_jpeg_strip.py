@@ -308,3 +308,22 @@ def test_short_jfif_or_adobe_is_refused():
         jpeg.strip(make_jpeg(app(0, b"JFIF\x00\x01")))
     with pytest.raises(MalformedFileError):
         jpeg.strip(make_jpeg(app(14, b"Adobe\x00")))
+
+
+@pytest.mark.parametrize("marker, payload", [
+    (0xDD, b"\x00\x00"), (0xDC, b"\x00\x08"), (0xCC, b"\x00\x10"), (0xDB, b"\x00" + bytes(64)),
+    (0xDB, b"\x00" + bytes(64) + b"\x11" + bytes(128)), (0xC4, b"\x00\x02" + bytes(15) + b"ab"),
+    (0xC0, b"\x08\x00\x08\x00\x08\x01\x01\x11\x00"), (0xDA, b"\x01\x01\x00\x00\x3f\x00")])
+def test_data_after_the_values_of_an_image_segment_is_refused(marker, payload):
+    """Regression: strip copied the segment as it was, and verify said CLEAN."""
+    def photo(extra: bytes) -> bytes:
+        return make_jpeg().replace(sof0(), sof0() + segment(marker, payload + extra), 1)
+
+    assert payload in jpeg.strip(photo(b""))
+    assert jpeg.parse(photo(b""))["warnings"] == jpeg.parse(make_jpeg())["warnings"]
+    for extra in (b"J", b"Jane Doe, 5 Main Street" + b"\xff" * 60):
+        data = photo(extra)
+        with pytest.raises(MalformedFileError, match="has a wrong length"):
+            jpeg.strip(data)
+        assert any("wrong length" in w for w in jpeg.parse(data)["warnings"])
+        assert jpeg.verify_details(data)["problems"]

@@ -713,12 +713,42 @@ def _scan_bytes(data: bytes, seg: Segment) -> bytes:
     return data[start : start + seg.scan_length]
 
 
+def _used_length(marker: int, p: bytes) -> int | None:
+    """How many bytes of an image segment's payload hold its values; None if
+    that can't be told."""
+    if marker in (DRI, DNL):
+        return 2
+    if marker in _SOF_MARKERS:
+        return 6 + 3 * p[5] if len(p) > 5 else None
+    if marker == SOS:
+        return 4 + 2 * p[0] if p else None
+    if marker == DAC:  # (table, value) pairs for at most 32 tables
+        return min(len(p) & ~1, 64)
+    pos = 0
+    while pos < len(p):  # DQT, DHT: one or more tables
+        if marker == DQT:
+            pos += 129 if p[pos] >> 4 else 65
+        else:
+            pos += 17 + sum(p[pos + 1 : pos + 17])
+    return pos
+
+
+def image_segment_problem(structure: JpegStructure) -> str | None:
+    """The first image segment whose length doesn't fit its values: it is
+    truncated, or holds data that no decoder uses."""
+    for seg in structure.segments:
+        if (seg.marker in IMAGE_MARKERS
+                and _used_length(seg.marker, seg.payload) != len(seg.payload)):
+            return f"{seg.name} segment at offset {seg.offset} has a wrong length"
+    return None
+
+
 def checked_structure(data: bytes) -> JpegStructure:
     """Walk a JPEG for stripping or verification: anything malformed raises.
 
     Unlike parse(), which reports what it can of a damaged file, this
-    refuses truncated files, files without EOI, frame or scan, and
-    unsupported structural markers.
+    refuses truncated files, files without EOI, frame or scan, image segments
+    with a wrong length, and unsupported structural markers.
     """
     structure = walk_segments(data)
     if structure.error:
@@ -734,6 +764,9 @@ def checked_structure(data: bytes) -> JpegStructure:
         raise MalformedFileError("no frame header (SOF) found")
     if SOS not in markers:
         raise MalformedFileError("no image data (SOS) found")
+    problem = image_segment_problem(structure)
+    if problem is not None:
+        raise MalformedFileError(problem)
     return structure
 
 
@@ -960,6 +993,9 @@ def parse(data: bytes | bytearray | memoryview) -> dict:
     data = bytes(data)
     structure = walk_segments(data)
     warnings = list(structure.warnings)
+    problem = image_segment_problem(structure)
+    if problem is not None:
+        warnings.append(f"{problem}; it may hold hidden data")
     sections: list[Section] = []
     sections += exif_sections(structure, warnings)
     sections += xmp_sections(structure, warnings)
