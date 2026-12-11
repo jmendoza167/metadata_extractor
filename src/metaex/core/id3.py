@@ -429,26 +429,28 @@ def _decode(raw: bytes, encoding: int) -> str:
 def _split(raw: bytes, encoding: int, count: int | None = None) -> list[bytes]:
     """Split at string terminators (one 0x00, or two at an even offset for
     UTF-16); at most ``count`` pieces, the last holding the rest."""
-    wide = encoding in (1, 2)
     parts: list[bytes] = []
     pos = 0
     while count is None or len(parts) < count - 1:
-        if wide:
-            i = pos
-            while True:
-                i = raw.find(b"\x00\x00", i)
-                if i < 0 or (i - pos) % 2 == 0:
-                    break
-                i += 1
-            step = 2
-        else:
-            i, step = raw.find(b"\x00", pos), 1
+        i, after = _terminator(raw, encoding, pos)
         if i < 0:
             break
         parts.append(raw[pos:i])
-        pos = i + step
+        pos = after
     parts.append(raw[pos:])
     return parts
+
+
+def _terminator(raw: bytes, encoding: int, pos: int) -> tuple[int, int]:
+    """Where the string starting at ``pos`` ends (-1 if it has no terminator)
+    and where its terminator ends."""
+    if encoding not in (1, 2):
+        i = raw.find(b"\x00", pos)
+        return i, i + 1
+    i = raw.find(b"\x00\x00", pos)
+    while i >= 0 and (i - pos) % 2:
+        i = raw.find(b"\x00\x00", i + 1)
+    return i, i + 2
 
 
 def _strings(raw: bytes, encoding: int, count: int | None = None) -> list[str]:
@@ -595,14 +597,15 @@ def _sylt(frame: Frame, label: str) -> Item:
     rest = parts[1] if len(parts) > 1 else b""
     lines: list[str] = []
     total = 0
-    while rest and total < MAX_SHOWN_CHARS:
-        pieces = _split(rest, enc, 2)
-        if len(pieces) < 2 or len(pieces[1]) < 4:
+    pos = 0
+    while total < MAX_SHOWN_CHARS:
+        end, after = _terminator(rest, enc, pos)
+        if end < 0 or after + 4 > len(rest):
             break
-        text = _decode(pieces[0], enc)
+        text = _decode(rest[pos:end], enc)
         lines.append(text)
-        total += len(text)
-        rest = pieces[1][4:]
+        total += len(text) + 3  # with the " / " shown between lines
+        pos = after + 4
     full = label + (f" ({desc})" if desc else "")
     return Item(f"SYLT:{lang}:{desc}", full, _shown(" / ".join(lines)),
                 note=f"language {lang}, {len(lines)} lines")

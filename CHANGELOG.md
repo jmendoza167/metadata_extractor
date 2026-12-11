@@ -50,6 +50,8 @@ All notable changes to metaex are listed here. The format follows
   metaex with an internal error).
 - The same for the texts of an ICC profile.
 - The same for property lists in macOS attributes (ZIP and TAR archives).
+- Crafted files no longer keep metaex busy for minutes: synchronised lyrics
+  with many lines in an ID3 tag.
 
 ## [0.1.1] - 2026-11-30
 

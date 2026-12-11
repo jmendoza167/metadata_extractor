@@ -2,6 +2,7 @@
 frame flags, text encodings, every frame type, limits and malformed tags."""
 
 import random
+import time
 
 import pytest
 
@@ -352,3 +353,14 @@ def test_random_mutations_never_crash():
         except MetaexError:
             continue
         tag_sections(tags, [])
+
+
+@pytest.mark.parametrize("encoding", [b.UTF8, b.UTF16])
+def test_many_synchronised_lyrics_lines_are_read_quickly(encoding):
+    """Regression: every line copied the rest of the frame (80,000 empty lines
+    took a second, a frame of 10 MB would take ten minutes)."""
+    frame = b.sylt([("a", 1), ("", 2), ("b", 3)] + [("", 4)] * 1_000_000, encoding=encoding)
+    start = time.perf_counter()
+    (value,) = items(parse(b.tag(frame))).values()
+    assert time.perf_counter() - start < 20
+    assert value.startswith("a /  / b /  / ")
