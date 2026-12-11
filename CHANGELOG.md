@@ -39,6 +39,8 @@ All notable changes to metaex are listed here. The format follows
   JPEG decoders do.
 - PNG: the same for data in an IEND chunk and in repeated or oversized PLTE,
   tRNS and acTL chunks.
+- WebP: `strip` sets the reserved bits of animation frames and alpha chunks
+  to zero; they could hold hidden data.
 
 ### Changed
 

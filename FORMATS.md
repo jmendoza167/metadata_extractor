@@ -172,7 +172,8 @@ Extension: `.webp`.
   match the chunks present) and data after the RIFF data.
 - **strip keeps** VP8, VP8L, ALPH, ANIM and the ANMF frames (only their
   image sub-chunks). A new VP8X chunk is written whose flags match the
-  chunks kept; the RIFF size is recomputed and padding bytes are zero.
+  chunks kept; the RIFF size is recomputed, and padding bytes and reserved
+  bits are zero.
 - **strip removes** EXIF, XMP, unknown chunks (also inside frames) and data
   after the RIFF data.
 - **Kept by design**: the animation, the ICC profile, the EXIF orientation

@@ -556,21 +556,31 @@ def _record(fourcc: str, payload: bytes) -> bytes:
     return fourcc.encode("latin-1") + len(payload).to_bytes(8, "big") + payload
 
 
+def _used_payload(chunk: Chunk) -> bytes:
+    """An image chunk's payload (an ANMF frame's header) with its reserved
+    bits, which no decoder reads, set to zero."""
+    if chunk.fourcc == "ANMF":
+        return chunk.data[:ANMF_HEADER_SIZE - 1] + bytes([chunk.data[ANMF_HEADER_SIZE - 1] & 0x03])
+    if chunk.fourcc == "ALPH" and chunk.data:
+        return bytes([chunk.data[0] & 0x3F]) + chunk.data[1:]
+    return chunk.data
+
+
 def image_data(data: bytes | bytearray | memoryview) -> bytes:
     """The image-defining data, in file order, for comparing two files: the
     canvas size, then the VP8, VP8L, ALPH and ANIM chunks and each ANMF
-    frame (its header and image sub-chunks). Raises MalformedFileError like
+    frame (its header and image sub-chunks), without reserved bits. Raises MalformedFileError like
     checked_structure()."""
     structure = checked_structure(bytes(data))
     size = _canvas(structure)
     parts = [b"canvas" + repr(size).encode("ascii")]
     for chunk in kept_image_chunks(structure):
         if chunk.fourcc == "ANMF":
-            parts.append(_record("ANMF", chunk.data[:ANMF_HEADER_SIZE]))
-            parts += [_record(c.fourcc, c.data) for c in chunk.children
+            parts.append(_record("ANMF", _used_payload(chunk)))
+            parts += [_record(c.fourcc, _used_payload(c)) for c in chunk.children
                       if c.fourcc in FRAME_CHUNKS]
         else:
-            parts.append(_record(chunk.fourcc, chunk.data))
+            parts.append(_record(chunk.fourcc, _used_payload(chunk)))
     return b"".join(parts)
 
 
@@ -599,14 +609,14 @@ def usable_icc_profile(chunk: Chunk) -> bytes | None:
 
 
 def _kept_chunk(data: bytes, chunk: Chunk) -> bytes:
-    """An image chunk as stored (payload byte-for-byte, padding byte zero); an
-    ANMF frame keeps only its header and image sub-chunks."""
+    """An image chunk as stored (payload byte-for-byte, reserved bits and
+    padding byte zero); an ANMF frame keeps only its header and image
+    sub-chunks."""
     if chunk.fourcc == "ANMF":
         children = [c for c in chunk.children if c.fourcc in FRAME_CHUNKS]
-        payload = chunk.data[:ANMF_HEADER_SIZE] + b"".join(_kept_chunk(data, c)
-                                                           for c in children)
+        payload = _used_payload(chunk) + b"".join(_kept_chunk(data, c) for c in children)
         return make_chunk("ANMF", payload)
-    return make_chunk(chunk.fourcc, chunk.data)
+    return make_chunk(chunk.fourcc, _used_payload(chunk))
 
 
 def strip(data: bytes | bytearray | memoryview, *, keep_orientation: bool = True,
@@ -686,6 +696,8 @@ def _chunk_problem(chunk: Chunk, seen: set[str], animated: bool) -> str | None:
     seen.add(chunk.fourcc)
     if chunk.padding not in (b"", b"\x00"):
         return "padding byte is not zero"
+    if any(not c.data.startswith(_used_payload(c)) for c in [chunk, *chunk.children]):
+        return "reserved bits are not zero"
     if chunk.fourcc in ("VP8 ", "VP8L", "ALPH"):
         return None
     if chunk.fourcc == "ANIM":

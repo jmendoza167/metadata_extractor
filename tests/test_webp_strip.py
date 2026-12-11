@@ -4,8 +4,8 @@ import pytest
 
 from helpers.jpeg import SAMPLE_XMP, icc_profile
 from helpers.tiff import ASCII, RATIONAL, SHORT, build_tiff
-from helpers.webp import (ALPHA_1X1, VP8_1X1, anim, anmf, chunk, exif_chunk, extended, iccp,
-                          lossless, lossy, riff, vp8l, xmp_chunk)
+from helpers.webp import (ALPHA_1X1, VP8_1X1, anim, animated, anmf, chunk, exif_chunk, extended,
+                          iccp, lossless, lossy, riff, vp8l, xmp_chunk)
 from metaex.core import exif
 from metaex.core.errors import MalformedFileError
 from metaex.formats import webp
@@ -205,3 +205,16 @@ def test_changed_image_data_is_detected():
 def test_truncated_webp_is_a_problem():
     result = verify(webp.strip(still_webp())[:-4])
     assert any("not a complete, well-formed WebP" in p for p in result.problems)
+
+
+def test_reserved_bits_of_frames_and_alpha_are_cleared():
+    """Regression: strip kept them (6 bits for each frame), and verify said CLEAN."""
+    alpha = chunk("ALPH", b"\xc0\xff") + chunk("VP8 ", VP8_1X1)
+    for data, at in ((bytearray(animated()), 23), (bytearray(extended(alpha)), 8)):
+        at += data.index(b"ANMF" if at == 23 else b"ALPH")
+        data[at] |= 0xC0
+        cleaned = webp.strip(bytes(data))
+        assert len(cleaned) == len(data) and cleaned[at] == data[at] & 0x3F
+        assert webp.verify_details(cleaned, bytes(data))["image_data_match"] is True
+        assert not webp.verify_details(cleaned)["leftovers"]
+        assert "reserved bits" in str(webp.verify_details(bytes(data))["leftovers"])
