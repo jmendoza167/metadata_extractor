@@ -87,6 +87,8 @@ def write_verified(dest: str | os.PathLike[str], data: bytes, check: Callable[[b
     finally:
         if pending is not None:
             try:
+                # Windows can't delete a read-only file (``mode`` may have made it one).
+                os.chmod(pending, 0o600)
                 os.unlink(pending)
             except OSError:
                 pass
@@ -106,7 +108,11 @@ def _move_without_clobbering(tmp: str, target: str) -> None:
                                   "nothing written") from None
         os.replace(tmp, target)
         return
-    os.unlink(tmp)
+    try:
+        os.unlink(tmp)
+    except OSError as exc:
+        raise FileAccessError(f"{target}: written and verified, but its temporary copy {tmp} "
+                              f"could not be deleted ({exc.strerror or exc})") from None
 
 
 def _default_mode() -> int:
