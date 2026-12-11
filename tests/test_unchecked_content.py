@@ -7,6 +7,7 @@ their GPS position unchanged and verify said CLEAN. The same went for
 embedded images and objects in Office documents that metaex can't read.
 Now verify lists them as "not checked" and its verdict is NOT CLEAN."""
 
+import base64
 import struct
 import subprocess
 import sys
@@ -14,13 +15,16 @@ import sys
 import pytest
 
 from helpers.jpeg import sample_photo
+from helpers.odf import Document as OdfDocument
 from helpers.ooxml import add_media, docx
+from helpers.png import make_png
 from helpers.zip import make_zip
 from metaex.commands.strip import strip_file
 from metaex.commands.verify import verify_file
 from metaex.core import archive
 from metaex.core.verify import verdict, verify
 from metaex.formats import docx as docx_format
+from metaex.formats import odt as odt_format
 from metaex.formats import zip as zip_format
 
 GPS_PHOTO = sample_photo()
@@ -96,3 +100,29 @@ def test_cli_verify_lists_what_was_not_checked(tmp_path):
     assert r.returncode == 3
     assert "Result: NOT CLEAN: 1 item(s) metaex could not check" in r.stdout
     assert "Not checked (1; they may contain metadata):" in r.stdout
+
+
+def odt_with(body: str = "", pictures: dict[str, bytes] | None = None) -> bytes:
+    doc = OdfDocument("odt", body)
+    for name, data in (pictures or {}).items():
+        doc.add(f"Pictures/{name}", data, "image/png")
+    return doc.build()
+
+
+def test_opendocument_pictures_that_were_not_examined_are_not_clean():
+    """Regression: verify said CLEAN for images written into the XML, for
+    pictures after the 1000th and for damaged ones, GPS position included."""
+    photo = sample_photo()
+    inline = ("<text:p><draw:frame><draw:image><office:binary-data>"
+              f"{base64.b64encode(photo).decode()}</office:binary-data></draw:image>"
+              "</draw:frame></text:p>")
+    many = {f"{n}.png": make_png() for n in range(1000)}
+    for data, expected in ((odt_with(inline), "content.xml: image or object 1"),
+                           (odt_with(pictures={**many, "x.jpg": photo}), "More"),
+                           (odt_with(pictures={"a.png": make_png()[:-15]}), "Pictures/a.png")):
+        result = verify(data)
+        assert not result.clean
+        assert [u.split(":")[0] for u in result.unchecked] == [expected.split(":")[0]]
+    assert verify(odt_with(pictures={"a.png": make_png()})).clean
+    cleaned = odt_format.strip(odt_with(inline))
+    assert not verify(cleaned, odt_with(inline)).clean

@@ -346,7 +346,9 @@ programs), including templates: `.odt`, `.ott`; `.ods`, `.ots`; `.odp`,
   change dates become neutral dates from 2000-01-01T00:00:00 in the
   original order (LibreOffice sorts changes by date). Removing a file also
   removes its manifest entry; `mimetype` stays the first, uncompressed
-  file. Embedded images are cleaned like separate image files.
+  file. Embedded images are cleaned like separate image files; images
+  written into the document's XML are not read, so they are "not checked"
+  items (NOT CLEAN).
 - **Kept, with a warning**, **options**, **verify** and **known limits**:
   as for [DOCX, XLSX and PPTX](#docx-xlsx-and-pptx).
 - **Refused**: as for DOCX, XLSX and PPTX, and password-protected

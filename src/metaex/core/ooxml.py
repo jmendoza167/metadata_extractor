@@ -902,19 +902,23 @@ def unread_parts_section(pkg: Package) -> Section | None:
 
 
 def embedded_image_sections(pkg: Package, warnings: list[str]) -> list[Section]:
-    """A list of the images (and other media) in the package, then the
-    metadata sections of each image, found with its own format's parser."""
+    return image_sections(media_parts(pkg), pkg.read, pkg.type_of, warnings)
+
+
+def image_sections(parts: list[str], read, type_of, warnings: list[str]) -> list[Section]:
+    """A list of the images (and other media) in a document, then the metadata
+    sections of each image, found with its own format's parser (shared with
+    OpenDocument). ``read`` and ``type_of`` take the name of a part."""
     from metaex.core import filetype
     from metaex.core.registry import format_module
 
     listing = Section("embedded_images", "Embedded images")
     inner: list[Section] = []
-    parts = media_parts(pkg)
     for name in parts[:MAX_EMBEDDED]:
-        data = pkg.read(name)
+        data = read(name)
         detected = filetype.detect(data)
         kind = detected.name if detected.key != filetype.UNKNOWN.key else (
-            pkg.type_of(name) or "unknown data")
+            type_of(name) or "unknown data")
         module = format_module(detected) if detected.key in IMAGE_KEYS else None
         if module is None:
             listing.add(name, name, f"{kind}, {len(data)} bytes (not examined: metaex can't "

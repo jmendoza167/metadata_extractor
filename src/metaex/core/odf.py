@@ -595,37 +595,22 @@ def unlisted_section(pkg: OdfPackage) -> Section | None:
 
 
 def embedded_image_sections(pkg: OdfPackage, warnings: list[str]) -> list[Section]:
-    """The images in the document, then each image's own metadata sections."""
-    from metaex.core import filetype
-    from metaex.core.ooxml import IMAGE_KEYS
-    from metaex.core.registry import format_module
+    """The images in the document, then each image's own metadata sections.
+    Images and objects written into the XML itself are listed as not
+    examined (LibreOffice writes them only in flat files)."""
+    from metaex.core.ooxml import image_sections
 
-    listing = Section("embedded_images", "Embedded images")
-    inner: list[Section] = []
-    for name in picture_names(pkg)[:1000]:
-        data = pkg.read(name)
-        detected = filetype.detect(data)
-        kind = detected.name if detected.key != filetype.UNKNOWN.key else (
-            pkg.entries.get(name) or "unknown data")
-        module = format_module(detected) if detected.key in IMAGE_KEYS else None
-        if module is None:
-            listing.add(name, name, f"{kind}, {len(data)} bytes (not examined: metaex can't "
-                        "read this type)", sensitive=True)
-            continue
-        try:
-            parsed = module.parse(data)
-        except MalformedFileError as exc:
-            listing.add(name, name, f"{kind}, {len(data)} bytes (not examined: malformed: "
-                        f"{exc})", sensitive=True)
-            warnings.append(f"image {name} ({kind}) is malformed and was not examined: {exc}")
-            continue
-        listing.add(name, name, f"{kind}, {len(data)} bytes")
-        prefix = f"{name} ({kind})"
-        warnings += [(f"CRITICAL: {prefix}: {w[10:]}" if w.startswith("CRITICAL: ")
-                      else f"{prefix}: {w}") for w in parsed.get("warnings", [])]
-        inner += [Section(s.key, f"{prefix}: {s.title}", s.fields)
-                  for s in parsed.get("sections", [])]
-    return ([listing] if listing.fields else []) + inner
+    sections = image_sections(picture_names(pkg), pkg.read, pkg.entries.get, warnings)
+    inline = Section("embedded_images", "Images and objects inside the XML")
+    for part in pkg.content_names():
+        for n, e in enumerate(pkg.xml(part).find_all(OFFICE_NS, "binary-data"), 1):
+            inline.add(f"{part}:{n}", f"{part}: image or object {n}",
+                       f"{len(e.text())} characters of base64 (not examined)", sensitive=True)
+    if inline.fields:
+        warnings.append(f"{len(inline.fields)} image(s) or object(s) are written into the "
+                        "document's XML; metaex doesn't read or clean them")
+        sections.append(inline)
+    return sections
 
 
 def structure_section(pkg: OdfPackage) -> Section:
