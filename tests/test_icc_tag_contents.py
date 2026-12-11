@@ -9,6 +9,7 @@ kept tag now has a type metaex knows, and every byte of it is part of its
 value (or zero padding); text tags are shown in full."""
 
 import struct
+import time
 
 import pytest
 
@@ -168,3 +169,34 @@ def test_every_text_is_shown():
 def test_the_calibration_date_is_shown():
     data = profile((b"calt", b"dtim" + bytes(4) + struct.pack(">6H", 2000, 10, 20, 0, 51, 7)))
     assert icc.icc_section(data, []).get("calibration_date").value == "2000-10-20T00:51:07"
+
+
+def raw_mluc(records: list[tuple[int, int]], texts: bytes) -> bytes:
+    """An mluc tag; each record is (offset in ``texts``, length)."""
+    start = 16 + 12 * len(records)
+    return (b"mluc" + bytes(4) + struct.pack(">II", len(records), 12)
+            + b"".join(b"enUS" + struct.pack(">II", length, start + at) for at, length in records)
+            + texts)
+
+
+def test_records_sharing_a_text_are_read_once():
+    """Regression: each record kept its own copy (8 KB for 12 bytes of file)."""
+    tag = raw_mluc([(0, 8192)] * 50_000, "x".encode("utf-16-be") * 4096)
+    assert icc.mluc_records(tag) == ["x" * 4096]
+
+
+def test_overlapping_texts_are_refused():
+    tag = raw_mluc([(2 * n, 4096) for n in range(1000)], bytes(8192))
+    with pytest.raises(icc._Bad, match="overlap"):
+        icc.mluc_records(tag)
+
+
+def test_many_different_texts_are_shown_quickly():
+    """Regression: 20,000 different texts took 2 seconds, 200,000 took minutes."""
+    count = 200_000
+    texts = b"".join(struct.pack(">HH", 0x4E00 + n // 4096, 0x4E00 + n % 4096)
+                     for n in range(count))
+    tag = raw_mluc([(4 * n, 4) for n in range(count)], texts)
+    start = time.perf_counter()
+    assert icc._text_tag(tag, 0, len(tag)).count(" | ") == count - 1
+    assert time.perf_counter() - start < 10

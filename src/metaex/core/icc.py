@@ -220,19 +220,27 @@ def _text(d: bytes) -> list[tuple[int, int]]:
 
 
 def mluc_records(d: bytes) -> list[str]:
-    """Every text of an mluc tag. Raises _Bad if any byte is unexplained
+    """Every different text of an mluc tag. Raises _Bad if any byte is unexplained
     (the caller checks the bytes between and after the texts)."""
     count, record_size = _u32(d, 8), _u32(d, 12)
     if record_size != 12:
         raise _Bad(f"its records are {record_size} bytes long, not 12")
     _fits(16 + 12 * count, d)
     texts = []
+    left = len(d)  # records may share a text, which is read once
+    seen: set[tuple[int, int]] = set()
     for i in range(count):
         at = 16 + 12 * i
         _language(d[at:at + 4])
         length, offset = _u32(d, at + 4), _u32(d, at + 8)
         if length % 2 or length > 2 * MAX_TEXT:
             raise _Bad("one of its texts has an odd length or is too long")
+        if (offset, length) in seen:
+            continue
+        seen.add((offset, length))
+        left -= length
+        if left < 0:
+            raise _Bad("its texts overlap")
         raw = d[offset:_fits(offset + length, d)]
         try:
             texts.append(raw.decode("utf-16-be"))
@@ -484,11 +492,7 @@ def _text_tag(profile: bytes, offset: int, size: int) -> str | None:
                 texts = mluc_records(profile[offset : offset + size])
             except _Bad:
                 return None
-            shown = []
-            for value in texts:
-                value = value.strip()
-                if value not in shown:
-                    shown.append(value)
+            shown = dict.fromkeys(value.strip() for value in texts)
             return " | ".join(shown) if shown else None
     except MalformedFileError:
         return None
