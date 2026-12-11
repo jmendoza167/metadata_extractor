@@ -1,5 +1,6 @@
 import io
 import json
+import time
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -11,6 +12,7 @@ from metaex.core.report import (
     format_value,
     render_json,
     render_text,
+    report_to_data,
     sanitize,
     to_jsonable,
     write_text,
@@ -274,3 +276,26 @@ def test_to_jsonable_caps_nesting():
     for _ in range(100):
         value = [value]
     json.dumps(to_jsonable(value))
+
+
+def test_a_very_long_word_is_shown_quickly():
+    """Regression: 4 million characters without a space took 20 seconds."""
+    section = Section("s", "S")
+    section.add("k", "K", "x" * 4_000_000)
+    start = time.perf_counter()
+    text = render_text(Report("f", [section]), width=100)
+    assert time.perf_counter() - start < 10
+    assert "[shortened: 4000000 characters in total" in text
+
+
+def test_many_fields_with_the_same_key_are_all_kept_quickly():
+    """Regression: 100,000 equal keys took minutes; keys that look numbered stay unique."""
+    section = Section("s", "S")
+    section.add("k_3", "K", "first")
+    for n in range(100_000):
+        section.add("k", "K", n)
+    start = time.perf_counter()
+    fields = report_to_data(Report("f", [section]))["sections"]["s"]["fields"]
+    assert time.perf_counter() - start < 10
+    assert len(fields) == 100_001
+    assert [fields[k]["value"] for k in ("k", "k_2", "k_3", "k_4")] == [0, 1, "first", 2]

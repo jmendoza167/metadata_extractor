@@ -212,8 +212,10 @@ def wrap_label(label: str, width: int) -> list[str]:
 
 
 def _wrap_value(text: str, width: int) -> list[str]:
-    lines = textwrap.wrap(text, width=width, break_long_words=True,
-                          break_on_hyphens=False, drop_whitespace=True) or [""]
+    # max_lines stops textwrap early: it takes quadratic time on one long word.
+    lines = textwrap.wrap(text, width=width, break_long_words=True, break_on_hyphens=False,
+                          drop_whitespace=True, max_lines=MAX_VALUE_LINES + 1,
+                          placeholder="") or [""]
     if len(lines) > MAX_VALUE_LINES:
         lines = lines[:MAX_VALUE_LINES]
         lines.append(f"[shortened: {len(text)} characters in total; "
@@ -249,16 +251,18 @@ def render_json(report: Report) -> str:
 
 def report_to_data(report: Report) -> dict[str, Any]:
     sections: dict[str, Any] = {}
+    section_numbers: dict[str, int] = {}
     for section in report.sections:
         fields: dict[str, Any] = {}
+        numbers: dict[str, int] = {}
         for f in section.fields:
-            fields[_unique_key(fields, f.key)] = {
+            fields[_unique_key(fields, f.key, numbers)] = {
                 "label": f.label,
                 "value": to_jsonable(f.value),
                 "sensitive": f.sensitive,
                 "note": f.note,
             }
-        sections[_unique_key(sections, section.key)] = {
+        sections[_unique_key(sections, section.key, section_numbers)] = {
             "title": section.title,
             "fields": fields,
         }
@@ -293,11 +297,13 @@ def to_jsonable(value: Any, _depth: int = 0) -> Any:
     return str(value)
 
 
-def _unique_key(existing: dict[str, Any], key: str) -> str:
-    """Never drop data because two fields share a key: add _2, _3, ..."""
+def _unique_key(existing: dict[str, Any], key: str, numbers: dict[str, int]) -> str:
+    """Never drop data because two fields share a key: add _2, _3, ...
+    ``numbers`` remembers where to go on for each repeated key."""
     if key not in existing:
         return key
-    n = 2
+    n = numbers.get(key, 2)
     while f"{key}_{n}" in existing:
         n += 1
+    numbers[key] = n + 1
     return f"{key}_{n}"

@@ -40,6 +40,8 @@ All notable changes to metaex are listed here. The format follows
 
 - A huge `--max-size` (such as `1e308`) is a usage error instead of a Python
   traceback.
+- `show` no longer takes minutes on a very long value or on thousands of
+  fields with the same name.
 
 ## [0.1.1] - 2026-11-30
 
