@@ -250,13 +250,16 @@ def _shown(text: str) -> str:
     return text[:MAX_SHOWN_CHARS] + f" ... ({len(text) - MAX_SHOWN_CHARS} more characters)"
 
 
-def _unique(section: Section, key: str) -> str:
-    if section.get(key) is None:
-        return key
-    n = 2
-    while section.get(f"{key} ({n})") is not None:
+def _unique(used: dict[str, int], key: str) -> str:
+    """``key``, or "key (2)", "key (3)", ... if it is taken. ``used`` holds the
+    keys given out so far, each with the last number tried for it."""
+    name, n = key, used.get(key, 1)
+    while name in used:
         n += 1
-    return f"{key} ({n})"
+        name = f"{key} ({n})"
+    used[key] = n
+    used.setdefault(name, 1)
+    return name
 
 
 def text_sections(structure: PngStructure, budget: Budget,
@@ -268,13 +271,15 @@ def text_sections(structure: PngStructure, budget: Budget,
     text = Section("text", "Text")
     ai = Section("ai", "AI generation data")
     xmp_section = Section("xmp", "XMP")
+    packets = 0
+    used: dict[str, dict[str, int]] = {text.key: {}, ai.key: {}}
     for chunk in structure.chunks:
         if chunk.type not in TEXT_CHUNKS:
             continue
         entry = decode_text_chunk(chunk, budget, warnings)
         if entry.keyword == XMP_KEYWORD and entry.text is not None:
-            n = sum(1 for f in xmp_section.fields if f.key.endswith(".size"))
-            label = "XMP packet" if n == 0 else f"XMP packet {n + 1}"
+            packets += 1
+            label = "XMP packet" if packets == 1 else f"XMP packet {packets}"
             xmp.add_to_section(xmp_section, entry.text.encode("utf-8"), label, "", warnings)
             continue
         target = ai if entry.keyword in AI_KEYWORDS else text
@@ -289,7 +294,7 @@ def text_sections(structure: PngStructure, budget: Budget,
             notes.append(f"translated keyword: {entry.translated_keyword}")
         value = _shown(entry.text) if entry.text is not None else f"({entry.problem})"
         label = entry.keyword or "(empty keyword)"
-        target.add(_unique(target, label), label, value, sensitive=True,
+        target.add(_unique(used[target.key], label), label, value, sensitive=True,
                    note="; ".join(notes))
     return [s for s in (text, ai, xmp_section) if s.fields]
 
@@ -485,6 +490,7 @@ def _color_value(chunk: Chunk) -> str:
 def color_sections(structure: PngStructure, warnings: list[str]) -> list[Section]:
     """Color space, display and physical-size chunks."""
     section = Section("color", "Color and display")
+    used: dict[str, int] = {}
     for chunk in structure.chunks:
         if chunk.type not in COLOR_CHUNKS:
             continue
@@ -493,7 +499,7 @@ def color_sections(structure: PngStructure, warnings: list[str]) -> list[Section
         except MalformedFileError as exc:
             warnings.append(f"{chunk.type} chunk at offset {chunk.offset} is malformed: {exc}")
             value = f"(malformed: {exc})"
-        section.add(_unique(section, chunk.type), _COLOR_LABELS[chunk.type], value,
+        section.add(_unique(used, chunk.type), _COLOR_LABELS[chunk.type], value,
                     note=f"{chunk.type} chunk")
     return [section] if section.fields else []
 

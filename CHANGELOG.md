@@ -42,6 +42,7 @@ All notable changes to metaex are listed here. The format follows
   traceback.
 - `show` no longer takes minutes on a very long value or on thousands of
   fields with the same name.
+- `show` no longer hangs on a PNG with many text chunks of the same name.
 
 ## [0.1.1] - 2026-11-30
 

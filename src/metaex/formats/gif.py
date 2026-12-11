@@ -435,10 +435,11 @@ def xmp_packet(data: bytes, block: Block, warnings: list[str]) -> bytes:
 
 def xmp_sections(structure: GifStructure, data: bytes, warnings: list[str]) -> list[Section]:
     section = Section("xmp", "XMP")
+    packets = 0
     for block in structure.applications():
         if block.app_id == XMP_ID:
-            n = sum(1 for f in section.fields if f.key.endswith(".size"))
-            label = "XMP packet" if n == 0 else f"XMP packet {n + 1}"
+            packets += 1
+            label = "XMP packet" if packets == 1 else f"XMP packet {packets}"
             xmp.add_to_section(section, xmp_packet(data, block, warnings), label, "", warnings)
     return [section] if section.fields else []
 
@@ -764,7 +765,8 @@ def _leftover_problem(structure: GifStructure, i: int, data: bytes,
     if block.label == GRAPHIC_CONTROL:
         if block.end - block.offset != 8 or block.sub_blocks[0][0] & GCE_RESERVED_BITS:
             return "Graphic Control extension is not in its minimal form"
-        following = next((b for b in structure.blocks[i + 1 :]
+        rest = (structure.blocks[j] for j in range(i + 1, len(structure.blocks)))
+        following = next((b for b in rest
                           if b.kind != "extension" or b.label in (GRAPHIC_CONTROL, PLAIN_TEXT)),
                          None)
         if following is None or following.kind != "image":

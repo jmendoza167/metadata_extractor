@@ -1,6 +1,7 @@
 """PNG parsing: chunks, CRCs, text, ancillary chunks."""
 
 import struct
+import time
 
 import pytest
 
@@ -417,3 +418,14 @@ def test_unknown_chunks_are_listed():
 
 def test_known_chunks_are_not_unknown():
     assert png.unknown_sections(structure_of(time_chunk(), text("a", "b"))) == []
+
+
+def test_thousands_of_texts_with_the_same_keyword_are_all_shown_quickly():
+    """Regression: 800 chunks (17 KB) took 2 seconds, 8000 would take half an hour."""
+    data = make_png(text("Comment (3)", "named"), *(text("Comment", str(n)) for n in range(8000)))
+    start = time.perf_counter()
+    (section,) = [s for s in png.parse(data)["sections"] if s.key == "text"]
+    assert time.perf_counter() - start < 10
+    assert len({f.key for f in section.fields}) == 8001
+    assert [f.key for f in section.fields[:4]] == ["Comment (3)", "Comment", "Comment (2)",
+                                                   "Comment (4)"]
