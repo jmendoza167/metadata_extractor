@@ -36,6 +36,11 @@ All notable changes to metaex are listed here. The format follows
   holds user names and paths that metaex can't read, so the verdict is NOT
   CLEAN (`verify` exits with 3). The macros are still kept.
 
+### Fixed
+
+- A huge `--max-size` (such as `1e308`) is a usage error instead of a Python
+  traceback.
+
 ## [0.1.1] - 2026-11-30
 
 ### Security

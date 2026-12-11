@@ -53,3 +53,11 @@ def test_show_without_path_is_a_usage_error():
     result = run_cli("show")
     assert result.returncode == 2
     assert "path" in result.stderr
+
+
+@pytest.mark.parametrize("size", ["1e308", "inf", "nan", "0", "-1", "x"])
+def test_bad_max_size_is_a_usage_error(size):
+    """Regression: 1e308 is finite, but not once counted in bytes (a traceback)."""
+    result = run_cli("show", "--max-size", size, "photo.jpg")
+    assert result.returncode == 2
+    assert "Traceback" not in result.stderr and "--max-size" in result.stderr

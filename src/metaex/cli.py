@@ -661,12 +661,12 @@ def _usage_error(command: str, message: str) -> int:
 def _size_in_mib(text: str) -> int:
     """argparse type for --max-size: a positive number of MiB, as bytes."""
     try:
-        value = float(text)
+        size = float(text) * MIB
     except ValueError:
         raise argparse.ArgumentTypeError(f"not a number: {text!r}") from None
-    if not math.isfinite(value) or value <= 0:
+    if not math.isfinite(size) or size <= 0:
         raise argparse.ArgumentTypeError(f"must be a positive number of MiB, not {text!r}")
-    return max(1, int(value * MIB))
+    return max(1, int(size))
 
 
 def _print_error(message: str) -> None:
