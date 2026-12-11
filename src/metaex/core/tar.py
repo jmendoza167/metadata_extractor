@@ -125,8 +125,6 @@ class TarEntry:
     size: int
     pax: dict[str, bytes]
     """The entry's own pax records (not the global ones)."""
-    globals_: dict[str, bytes]
-    """The global pax records in force for this entry."""
 
     @property
     def typeflag(self) -> bytes:
@@ -368,11 +366,10 @@ def parse_pax(data: bytes, offset: int) -> dict[str, bytes]:
     """The "length key=value\\n" records of a pax header (later keys win)."""
     out: dict[str, bytes] = {}
     pos = 0
+    end = len(data.rstrip(b"\x00"))  # some writers pad the records with NULs
     for _ in range(MAX_RECORDS + 1):
-        if pos >= len(data):
+        if pos >= end:
             return out
-        if data[pos:].strip(b"\x00") == b"":
-            return out  # some writers pad the records with NULs
         space = data.find(b" ", pos, pos + 20)
         if space < 0 or not data[pos:space].isdigit():
             raise MalformedFileError(f"pax header at offset {offset} has a malformed record")
@@ -418,8 +415,8 @@ def _number_record(records: dict[str, bytes], key: str, offset: int) -> int | No
     if raw is None:
         return None
     text = raw.split(b".", 1)[0]
-    if not text.lstrip(b"-").isdigit():
-        raise MalformedFileError(f"pax header at offset {offset}: {key} is not a number")
+    if not text.isdigit() or len(text) > 20:
+        raise MalformedFileError(f"pax header at offset {offset}: {key} is not a valid size")
     return int(text)
 
 
@@ -509,6 +506,7 @@ def open_tar(data: bytes | bytearray | memoryview, *, max_entries: int = MAX_ENT
             global_records.update(records)
         elif flag in (GNU_LONGNAME, GNU_LONGLINK):
             value = _data(data, h, size).split(b"\x00", 1)[0]
+            size = len(value)
             if flag == GNU_LONGNAME:
                 long_name = value
             else:
@@ -518,8 +516,9 @@ def open_tar(data: bytes | bytearray | memoryview, *, max_entries: int = MAX_ENT
             labels.append(h)
             _data(data, h, size)
         else:
-            if "size" in pax or "size" in global_records:
-                size = _number_record({**global_records, **pax}, "size", pos)
+            pax_size = _number_record(pax if "size" in pax else global_records, "size", pos)
+            if pax_size is not None:
+                size = pax_size
             if flag not in DATA_TYPES and size:
                 raise MalformedFileError(f"TAR {TYPE_NAMES[flag]} at offset {pos} has a size "
                                          f"({size}); refused")
@@ -532,21 +531,22 @@ def open_tar(data: bytes | bytearray | memoryview, *, max_entries: int = MAX_ENT
                 raw_name = long_name
             if long_link is not None:
                 raw_link = long_link
-            merged = {**global_records, **pax}
+            path = pax.get("path", global_records.get("path"))
+            linkpath = pax.get("linkpath", global_records.get("linkpath"))
             name = decode(raw_name)
             link = decode(raw_link)
-            if "path" in merged:
-                name = merged["path"].decode("utf-8", errors="surrogateescape")
+            if path is not None:
+                name = path.decode("utf-8", errors="surrogateescape")
                 raw_name = encode(name)
-            if "linkpath" in merged:
-                link = merged["linkpath"].decode("utf-8", errors="surrogateescape")
+            if linkpath is not None:
+                link = linkpath.decode("utf-8", errors="surrogateescape")
                 raw_link = encode(link)
             check_name(name)
             if len(entries) >= max_entries:
                 raise MalformedFileError(f"TAR archive has more than {max_entries} entries; "
                                          "refused")
             entry = TarEntry(len(entries), h, aux, name, raw_name, link, raw_link, size,
-                             dict(pax), dict(global_records))
+                             dict(pax))
             if entry.data_offset + entry.end - entry.data_offset > len(data):
                 raise MalformedFileError(f"TAR entry {name!r} at offset {pos} runs past the end "
                                          "of the file (the file may be truncated)")
@@ -559,6 +559,9 @@ def open_tar(data: bytes | bytearray | memoryview, *, max_entries: int = MAX_ENT
             pos = entry.end
             continue
         pos = h.data_offset + h.padded_size
+        if data[h.data_offset + size:pos].strip(b"\x00"):
+            hidden.append(HiddenRange(h.data_offset + size, pos,
+                                      f"in the padding of the header at offset {h.offset}"))
     return TarArchive(data, entries, globals_, labels, hidden, end, end_blocks, warnings)
 
 

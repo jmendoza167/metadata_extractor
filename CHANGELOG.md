@@ -28,6 +28,8 @@ All notable changes to metaex are listed here. The format follows
 - WebP lossless checks bound prefix-code work and number animation frames in
   a single pass. ZIP type detection checks central-directory size before
   opening the archive.
+- `show` and `verify` now find data hidden in the padding of TAR extended
+  headers. `verify` could call such an archive CLEAN.
 
 ### Changed
 
@@ -53,6 +55,9 @@ All notable changes to metaex are listed here. The format follows
 - Crafted files no longer keep metaex busy for minutes: synchronised lyrics
   with many lines in an ID3 tag.
 - The same for XMP with very long element names.
+- A TAR archive with an invalid size in a pax header stopped metaex with an
+  internal error, and one with many global records could use gigabytes of
+  memory.
 
 ## [0.1.1] - 2026-11-30
 

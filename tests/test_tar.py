@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import tarfile
+import time
 
 import pytest
 
@@ -83,7 +84,14 @@ def test_global_pax_headers_apply_to_what_follows():
                       file("a", b"x"), file("b", b"y")])
     archive = tarcore.open_tar(data)
     assert len(archive.globals_) == 1
-    assert archive.entries[1].globals_["uname"] == b"jane.doe"
+    assert archive.globals_[0].records["uname"] == b"jane.doe"
+
+
+def test_global_path_and_size_apply_unless_the_entry_has_its_own():
+    data = build_tar([pax({"path": "global.txt", "size": "1"}, flag=b"g"), file("a", b"x"),
+                      pax({"path": "own.txt", "size": "2"}), file("b", b"yy")])
+    assert [(e.name, e.size) for e in tarcore.open_tar(data).entries] == [
+        ("global.txt", 1), ("own.txt", 2)]
 
 
 def test_hidden_data_in_header_fields_padding_and_after_the_end():
@@ -256,3 +264,35 @@ def test_volume_label_is_reported():
 def test_structure():
     found = tarformat.parse(build_tar([file("a", b"x")]))
     assert found["structure"].get("end_blocks").value == 2
+
+
+@pytest.mark.parametrize("size", ["-5", "--5", "x", "9" * 5000])
+def test_invalid_pax_sizes_are_refused(size):
+    """Regression: "--5" and very long numbers stopped metaex with an internal
+    error, and -5 was accepted."""
+    with pytest.raises(MalformedFileError, match="size is not a valid size"):
+        tarcore.open_tar(build_tar([pax({"size": size}), file("a", b"x")]))
+
+
+@pytest.mark.parametrize("header", [pax({"mtime": "1.5"}), pax({"comment": "x"}, flag=b"g"),
+                                    gnu_long("long.txt"), file("label", b"abc", b"V")])
+def test_data_in_the_padding_of_extended_headers_is_hidden_data(header):
+    """Regression: only the padding after files was looked at."""
+    header.padding = b"secret" + bytes(-(len(header.data) + 6) % 512)
+    (found,) = tarcore.open_tar(build_tar([header, file("a", b"x")])).hidden
+    assert found.where == "in the padding of the header at offset 0"
+
+
+def test_data_after_the_end_of_a_gnu_long_name_is_hidden_data():
+    (found,) = tarcore.open_tar(build_tar([gnu_long("a.txt\0secret"), file("a", b"x")])).hidden
+    assert found.where == "in the padding of the header at offset 0"
+
+
+def test_many_pax_records_are_read_quickly():
+    """Regression: every record copied the rest of the header, and every entry
+    all global records (500 entries after a 1 MB header took 100 MB)."""
+    records = {f"k{n}": "v" * 80 for n in range(9999)}
+    start = time.perf_counter()
+    archive = tarcore.open_tar(build_tar([pax(records, flag=b"g")] + [file("a", b"")] * 20_000))
+    assert time.perf_counter() - start < 10
+    assert len(archive.entries) == 20_000 and len(archive.globals_[0].records) == 9999
