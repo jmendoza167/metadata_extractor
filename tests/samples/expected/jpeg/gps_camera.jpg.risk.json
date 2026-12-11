@@ -2,9 +2,9 @@
   "path": "jpeg/gps_camera.jpg",
   "summary": {
     "critical": 12,
-    "high": 14,
+    "high": 15,
     "medium": 5,
-    "low": 7
+    "low": 6
   },
   "findings": [
     {
@@ -142,6 +142,12 @@
     {
       "level": "high",
       "section": "XMP",
+      "label": "dc:subject",
+      "value": "holiday; beach"
+    },
+    {
+      "level": "high",
+      "section": "XMP",
       "label": "xmpMM:History[1]/stEvt:action",
       "value": "created"
     },
@@ -228,12 +234,6 @@
       "section": "XMP",
       "label": "tiff:Orientation",
       "value": "1"
-    },
-    {
-      "level": "low",
-      "section": "XMP",
-      "label": "dc:subject",
-      "value": "holiday; beach"
     }
   ],
   "warnings": [

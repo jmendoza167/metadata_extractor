@@ -2,9 +2,9 @@
   "path": "tar/photo.jpg.gz",
   "summary": {
     "critical": 12,
-    "high": 15,
+    "high": 16,
     "medium": 6,
-    "low": 8
+    "low": 7
   },
   "findings": [
     {
@@ -148,6 +148,12 @@
     {
       "level": "high",
       "section": "photo.jpg: XMP",
+      "label": "dc:subject",
+      "value": "holiday; beach"
+    },
+    {
+      "level": "high",
+      "section": "photo.jpg: XMP",
       "label": "xmpMM:History[1]/stEvt:action",
       "value": "created"
     },
@@ -246,12 +252,6 @@
       "section": "photo.jpg: XMP",
       "label": "tiff:Orientation",
       "value": "1"
-    },
-    {
-      "level": "low",
-      "section": "photo.jpg: XMP",
-      "label": "dc:subject",
-      "value": "holiday; beach"
     }
   ],
   "warnings": [

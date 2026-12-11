@@ -62,6 +62,10 @@ All notable changes to metaex are listed here. The format follows
   and scripts in OpenDocument) are now "not checked": macro code often
   holds user names and paths that metaex can't read, so the verdict is NOT
   CLEAN (`verify` exits with 3). The macros are still kept.
+- `risk` rates keywords (IPTC and XMP), the owner and web page in the rights
+  information, people tagged by photo programs, original file names and
+  earlier document IDs as high. They were low, although `show` marked some
+  of them as sensitive.
 
 ### Fixed
 

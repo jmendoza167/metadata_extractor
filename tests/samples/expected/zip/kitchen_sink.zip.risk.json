@@ -2,9 +2,9 @@
   "path": "zip/kitchen_sink.zip",
   "summary": {
     "critical": 21,
-    "high": 40,
+    "high": 41,
     "medium": 10,
-    "low": 30
+    "low": 29
   },
   "findings": [
     {
@@ -304,6 +304,12 @@
     {
       "level": "high",
       "section": "plans/floor plan.jpg: XMP",
+      "label": "dc:subject",
+      "value": "holiday; beach"
+    },
+    {
+      "level": "high",
+      "section": "plans/floor plan.jpg: XMP",
       "label": "xmpMM:History[1]/stEvt:action",
       "value": "created"
     },
@@ -474,12 +480,6 @@
       "section": "plans/floor plan.jpg: XMP",
       "label": "tiff:Orientation",
       "value": "1"
-    },
-    {
-      "level": "low",
-      "section": "plans/floor plan.jpg: XMP",
-      "label": "dc:subject",
-      "value": "holiday; beach"
     },
     {
       "level": "low",

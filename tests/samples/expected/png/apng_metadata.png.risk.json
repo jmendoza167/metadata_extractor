@@ -2,9 +2,9 @@
   "path": "png/apng_metadata.png",
   "summary": {
     "critical": 2,
-    "high": 10,
+    "high": 11,
     "medium": 0,
-    "low": 7
+    "low": 6
   },
   "findings": [
     {
@@ -52,6 +52,12 @@
     {
       "level": "high",
       "section": "XMP",
+      "label": "dc:subject",
+      "value": "holiday; beach"
+    },
+    {
+      "level": "high",
+      "section": "XMP",
       "label": "xmpMM:History[1]/stEvt:action",
       "value": "created"
     },
@@ -90,12 +96,6 @@
       "section": "XMP",
       "label": "tiff:Orientation",
       "value": "1"
-    },
-    {
-      "level": "low",
-      "section": "XMP",
-      "label": "dc:subject",
-      "value": "holiday; beach"
     },
     {
       "level": "low",

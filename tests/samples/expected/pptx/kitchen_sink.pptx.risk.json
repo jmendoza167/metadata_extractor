@@ -2,9 +2,9 @@
   "path": "pptx/kitchen_sink.pptx",
   "summary": {
     "critical": 16,
-    "high": 38,
+    "high": 39,
     "medium": 13,
-    "low": 31
+    "low": 30
   },
   "findings": [
     {
@@ -310,6 +310,12 @@
     {
       "level": "high",
       "section": "ppt/media/image1.jpeg (JPEG): XMP",
+      "label": "dc:subject",
+      "value": "holiday; beach"
+    },
+    {
+      "level": "high",
+      "section": "ppt/media/image1.jpeg (JPEG): XMP",
       "label": "xmpMM:History[1]/stEvt:action",
       "value": "created"
     },
@@ -588,12 +594,6 @@
       "section": "ppt/media/image1.jpeg (JPEG): XMP",
       "label": "tiff:Orientation",
       "value": "1"
-    },
-    {
-      "level": "low",
-      "section": "ppt/media/image1.jpeg (JPEG): XMP",
-      "label": "dc:subject",
-      "value": "holiday; beach"
     }
   ],
   "warnings": [

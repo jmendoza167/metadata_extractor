@@ -2,9 +2,9 @@
   "path": "svg/embedded_jpeg.svg",
   "summary": {
     "critical": 12,
-    "high": 14,
+    "high": 15,
     "medium": 5,
-    "low": 8
+    "low": 7
   },
   "findings": [
     {
@@ -142,6 +142,12 @@
     {
       "level": "high",
       "section": "Embedded image 1 (JPEG): XMP",
+      "label": "dc:subject",
+      "value": "holiday; beach"
+    },
+    {
+      "level": "high",
+      "section": "Embedded image 1 (JPEG): XMP",
       "label": "xmpMM:History[1]/stEvt:action",
       "value": "created"
     },
@@ -234,12 +240,6 @@
       "section": "Embedded image 1 (JPEG): XMP",
       "label": "tiff:Orientation",
       "value": "1"
-    },
-    {
-      "level": "low",
-      "section": "Embedded image 1 (JPEG): XMP",
-      "label": "dc:subject",
-      "value": "holiday; beach"
     }
   ],
   "warnings": [

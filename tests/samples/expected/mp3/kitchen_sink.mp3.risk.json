@@ -2,9 +2,9 @@
   "path": "mp3/kitchen_sink.mp3",
   "summary": {
     "critical": 30,
-    "high": 46,
+    "high": 47,
     "medium": 21,
-    "low": 35
+    "low": 34
   },
   "findings": [
     {
@@ -406,6 +406,12 @@
     {
       "level": "high",
       "section": "ID3v2.3 APIC 1 (JPEG): XMP",
+      "label": "dc:subject",
+      "value": "holiday; beach"
+    },
+    {
+      "level": "high",
+      "section": "ID3v2.3 APIC 1 (JPEG): XMP",
       "label": "xmpMM:History[1]/stEvt:action",
       "value": "created"
     },
@@ -768,12 +774,6 @@
       "section": "ID3v2.3 APIC 1 (JPEG): XMP",
       "label": "tiff:Orientation",
       "value": "1"
-    },
-    {
-      "level": "low",
-      "section": "ID3v2.3 APIC 1 (JPEG): XMP",
-      "label": "dc:subject",
-      "value": "holiday; beach"
     },
     {
       "level": "low",

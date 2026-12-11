@@ -2,9 +2,9 @@
   "path": "webp/lossy_metadata.webp",
   "summary": {
     "critical": 8,
-    "high": 13,
+    "high": 14,
     "medium": 2,
-    "low": 18
+    "low": 17
   },
   "findings": [
     {
@@ -112,6 +112,12 @@
     {
       "level": "high",
       "section": "XMP",
+      "label": "dc:subject",
+      "value": "holiday; beach"
+    },
+    {
+      "level": "high",
+      "section": "XMP",
       "label": "xmpMM:History[1]/stEvt:action",
       "value": "created"
     },
@@ -168,12 +174,6 @@
       "section": "XMP",
       "label": "tiff:Orientation",
       "value": "1"
-    },
-    {
-      "level": "low",
-      "section": "XMP",
-      "label": "dc:subject",
-      "value": "holiday; beach"
     },
     {
       "level": "low",

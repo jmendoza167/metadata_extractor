@@ -2,9 +2,9 @@
   "path": "docx/kitchen_sink.docx",
   "summary": {
     "critical": 19,
-    "high": 45,
+    "high": 46,
     "medium": 12,
-    "low": 34
+    "low": 33
   },
   "findings": [
     {
@@ -370,6 +370,12 @@
     {
       "level": "high",
       "section": "word/media/image1.jpeg (JPEG): XMP",
+      "label": "dc:subject",
+      "value": "holiday; beach"
+    },
+    {
+      "level": "high",
+      "section": "word/media/image1.jpeg (JPEG): XMP",
       "label": "xmpMM:History[1]/stEvt:action",
       "value": "created"
     },
@@ -660,12 +666,6 @@
       "section": "word/media/image1.jpeg (JPEG): XMP",
       "label": "tiff:Orientation",
       "value": "1"
-    },
-    {
-      "level": "low",
-      "section": "word/media/image1.jpeg (JPEG): XMP",
-      "label": "dc:subject",
-      "value": "holiday; beach"
     }
   ],
   "warnings": [

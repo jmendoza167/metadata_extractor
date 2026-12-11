@@ -47,8 +47,8 @@ All four hold the same real 48×32 baseline image.
 | File | How it was made | Metadata | Risk |
 |---|---|---|---|
 | `jpeg/clean.jpg` | Encoded by `helpers/jpeg_encoder.py` | JFIF header only | 0 / 0 / 0 / 2 |
-| `jpeg/gps_camera.jpg` | `helpers.jpeg.sample_photo()`, like a phone photo | EXIF: camera make and model, serial number, dates and time zone, exposure, GPS position, altitude and time, EXIF thumbnail; XMP: creator, keywords, edit history, GPS | 12 / 14 / 5 / 7 |
-| `jpeg/kitchen_sink.jpg` | `helpers.jpeg.kitchen_sink_jpeg()` | Everything in `gps_camera.jpg`, plus Extended XMP, IPTC (by-line, city), Photoshop resources with a thumbnail, ICC profile naming a device, a JPEG comment, JFIF, Adobe and Ducky segments, an MPF extra image, and data after the end of the image | 20 / 17 / 8 / 28 |
+| `jpeg/gps_camera.jpg` | `helpers.jpeg.sample_photo()`, like a phone photo | EXIF: camera make and model, serial number, dates and time zone, exposure, GPS position, altitude and time, EXIF thumbnail; XMP: creator, keywords, edit history, GPS | 12 / 15 / 5 / 6 |
+| `jpeg/kitchen_sink.jpg` | `helpers.jpeg.kitchen_sink_jpeg()` | Everything in `gps_camera.jpg`, plus Extended XMP, IPTC (by-line, city), Photoshop resources with a thumbnail, ICC profile naming a device, a JPEG comment, JFIF, Adobe and Ducky segments, an MPF extra image, and data after the end of the image | 20 / 19 / 8 / 26 |
 | `jpeg/orientation_6.jpg` | Encoded image plus a one-tag EXIF block | EXIF Orientation 6 only (shown rotated 90° clockwise; strip keeps it) | 0 / 0 / 0 / 4 |
 
 ## PNG
@@ -61,22 +61,22 @@ All are 16×12 RGB images. Their zlib data is written as uncompressed
 | `png/clean.png` | `helpers.png.make_png()` | None | 0 / 0 / 0 / 0 |
 | `png/text_chunks.png` | `make_png()` with text chunks | `tEXt` author and comment (with an email), `zTXt` description, compressed `iTXt` title in French, `iTXt` software | 0 / 5 / 0 / 0 |
 | `png/exif_time.png` | `make_png()` with `eXIf` and `tIME` | `eXIf`: camera, serial number, dates, GPS, Orientation 6; `tIME` modification time | 6 / 6 / 0 / 2 |
-| `png/apng_metadata.png` | `helpers.png.apng()`, 3 frames | `tEXt` author, `tIME`, XMP in `iTXt` (with GPS) | 2 / 10 / 0 / 7 |
+| `png/apng_metadata.png` | `helpers.png.apng()`, 3 frames | `tEXt` author, `tIME`, XMP in `iTXt` (with GPS) | 2 / 11 / 0 / 6 |
 
 ## GIF
 
 | File | How it was made | Metadata | Risk |
 |---|---|---|---|
 | `gif/clean.gif` | `helpers.gif.make_gif()`, one 12×10 image | None | 0 / 0 / 0 / 0 |
-| `gif/animated_metadata.gif` | `make_gif()`, 3 frames, looping | Two comments (one with an email), XMP with GPS, the loop extension, an ImageMagick application extension | 2 / 11 / 0 / 5 |
+| `gif/animated_metadata.gif` | `make_gif()`, 3 frames, looping | Two comments (one with an email), XMP with GPS, the loop extension, an ImageMagick application extension | 2 / 12 / 0 / 4 |
 
 ## WebP
 
 | File | How it was made | Metadata | Risk |
 |---|---|---|---|
 | `webp/lossless.webp` | `helpers.webp.lossless()`, 16×12 | None | 0 / 0 / 0 / 0 |
-| `webp/lossy_metadata.webp` | `helpers.webp.extended()` around a 1×1 lossy image (Google's WebP feature-detection test image) | ICC profile naming a device, EXIF (camera, serial number, GPS, Orientation 6), XMP with GPS | 8 / 13 / 2 / 18 |
-| `webp/animated_metadata.webp` | `helpers.webp.animated()`, 3 lossless frames | EXIF (camera, serial number, GPS, Orientation 6), XMP with GPS | 8 / 13 / 0 / 8 |
+| `webp/lossy_metadata.webp` | `helpers.webp.extended()` around a 1×1 lossy image (Google's WebP feature-detection test image) | ICC profile naming a device, EXIF (camera, serial number, GPS, Orientation 6), XMP with GPS | 8 / 14 / 2 / 17 |
+| `webp/animated_metadata.webp` | `helpers.webp.animated()`, 3 lossless frames | EXIF (camera, serial number, GPS, Orientation 6), XMP with GPS | 8 / 14 / 0 / 7 |
 
 ## SVG
 
@@ -85,7 +85,7 @@ All are 16×12 RGB images. Their zlib data is written as uncompressed
 | `svg/clean.svg` | Written by the generator | None | 0 / 0 / 0 / 0 |
 | `svg/editor.svg` | Written by the generator, in the style Inkscape saves | RDF metadata (creator with an email, date), Inkscape and Sodipodi editor data, an export path `C:\Users\jane.doe\...` that reveals a user name, comments, a title | 1 / 23 / 1 / 0 |
 | `svg/doctype_svg11.svg` | Written by the generator | The standard SVG 1.1 DOCTYPE (strip removes it) and a title | 0 / 0 / 1 / 1 |
-| `svg/embedded_jpeg.svg` | Written by the generator | `jpeg/gps_camera.jpg` embedded as a `data:` URI; strip cleans the embedded photo too | 12 / 14 / 5 / 8 |
+| `svg/embedded_jpeg.svg` | Written by the generator | `jpeg/gps_camera.jpg` embedded as a `data:` URI; strip cleans the embedded photo too | 12 / 15 / 5 / 7 |
 
 ## Office documents (DOCX, XLSX, PPTX)
 
@@ -100,12 +100,12 @@ hidden content, comments with "Author" as their author, links).
 | File | How it was made | Metadata | Risk |
 |---|---|---|---|
 | `docx/clean.docx` | `helpers.ooxml.docx()`, one paragraph | None | 0 / 0 / 0 / 0 |
-| `docx/kitchen_sink.docx` | `helpers.ooxml.kitchen_sink_docx()` | Document and application properties (author, company, manager, template in `C:\Users\jane.doe\...`), custom properties with a sensitivity label, SharePoint custom XML, a comment with `people.xml` (account `jane.doe@example.com`), tracked changes with deleted text, revision IDs, document variables, an attached template in the user's folder, a hyperlink, hidden text, a glossary, printer settings, a thumbnail, a photo with GPS | 19 / 45 / 12 / 34 |
+| `docx/kitchen_sink.docx` | `helpers.ooxml.kitchen_sink_docx()` | Document and application properties (author, company, manager, template in `C:\Users\jane.doe\...`), custom properties with a sensitivity label, SharePoint custom XML, a comment with `people.xml` (account `jane.doe@example.com`), tracked changes with deleted text, revision IDs, document variables, an attached template in the user's folder, a hyperlink, hidden text, a glossary, printer settings, a thumbnail, a photo with GPS | 19 / 46 / 12 / 33 |
 | `docx/macro.docm` | `helpers.ooxml.macro_docm()` | A macro-enabled document with properties and a placeholder `vbaProject.bin` (not a real VBA project); strip keeps it and warns | 3 / 9 / 2 / 22 |
 | `xlsx/clean.xlsx` | `helpers.ooxml.xlsx()`, one sheet | None | 0 / 0 / 0 / 0 |
-| `xlsx/kitchen_sink.xlsx` | `helpers.ooxml.kitchen_sink_xlsx()` | Properties, custom properties and XML, a note and a threaded comment with the person who wrote them, a hidden and a very hidden sheet, the folder it was saved in, Excel version and co-authoring IDs, a linked workbook on `fileserver01`, a data connection, printer settings, a thumbnail, a photo with GPS | 17 / 43 / 15 / 32 |
+| `xlsx/kitchen_sink.xlsx` | `helpers.ooxml.kitchen_sink_xlsx()` | Properties, custom properties and XML, a note and a threaded comment with the person who wrote them, a hidden and a very hidden sheet, the folder it was saved in, Excel version and co-authoring IDs, a linked workbook on `fileserver01`, a data connection, printer settings, a thumbnail, a photo with GPS | 17 / 44 / 15 / 31 |
 | `pptx/clean.pptx` | `helpers.ooxml.pptx()`, one slide | None | 0 / 0 / 0 / 0 |
-| `pptx/kitchen_sink.pptx` | `helpers.ooxml.kitchen_sink_pptx()` | Properties, custom properties and XML, legacy and modern comments with their authors, a hidden slide, speaker notes, printer settings, a thumbnail, a photo with GPS | 16 / 38 / 13 / 31 |
+| `pptx/kitchen_sink.pptx` | `helpers.ooxml.kitchen_sink_pptx()` | Properties, custom properties and XML, legacy and modern comments with their authors, a hidden slide, speaker notes, printer settings, a thumbnail, a photo with GPS | 16 / 39 / 13 / 30 |
 
 ## OpenDocument (ODT, ODS, ODP)
 
@@ -120,11 +120,11 @@ thumbnail, a photo with GPS, user interface settings and a Basic macro
 | File | How it was made | Metadata | Risk |
 |---|---|---|---|
 | `odt/clean.odt` | `helpers.odf.Document("odt")`, one paragraph | None | 0 / 0 / 0 / 0 |
-| `odt/kitchen_sink.odt` | `helpers.odf.kitchen_sink("odt")` | Everything listed above, plus tracked changes with deleted text, revision IDs in the text, hidden text and a link | 18 / 29 / 13 / 21 |
+| `odt/kitchen_sink.odt` | `helpers.odf.kitchen_sink("odt")` | Everything listed above, plus tracked changes with deleted text, revision IDs in the text, hidden text and a link | 18 / 30 / 13 / 20 |
 | `ods/clean.ods` | `helpers.odf.Document("ods")`, one sheet | None | 0 / 0 / 0 / 0 |
-| `ods/kitchen_sink.ods` | `helpers.odf.kitchen_sink("ods")` | Everything listed above, with the comment on a cell, plus a hidden sheet | 16 / 25 / 13 / 19 |
+| `ods/kitchen_sink.ods` | `helpers.odf.kitchen_sink("ods")` | Everything listed above, with the comment on a cell, plus a hidden sheet | 16 / 26 / 13 / 18 |
 | `odp/clean.odp` | `helpers.odf.Document("odp")`, one slide | None | 0 / 0 / 0 / 0 |
-| `odp/kitchen_sink.odp` | `helpers.odf.kitchen_sink("odp")` | Everything listed above, plus a hidden slide and speaker notes | 16 / 25 / 15 / 19 |
+| `odp/kitchen_sink.odp` | `helpers.odf.kitchen_sink("odp")` | Everything listed above, plus a hidden slide and speaker notes | 16 / 26 / 15 / 18 |
 
 ## MP3
 
@@ -139,14 +139,14 @@ file).
 | File | How it was made | Metadata | Risk |
 |---|---|---|---|
 | `mp3/clean.mp3` | `helpers.mp3.stream()` | None; the Info frame with its LAME tag (encoder name, delay and padding for gapless playback) is technical data that strip keeps | 0 / 0 / 0 / 17 |
-| `mp3/kitchen_sink.mp3` | `helpers.mp3.kitchen_sink_mp3()` | An ID3v2.3 tag with every kind of frame (artist, composer, encoded by, dates, comment, lyrics, synchronized lyrics, user text and URLs, an embedded object, the cover photo with GPS, PRIV, UFID, a POPM rating with an e-mail address, an OWNE purchase) and data hidden in its padding; an appended ID3v2.4 tag; an APEv2 tag with the cover again; Lyrics3 v2; TAG+ and ID3v1.1 | 30 / 46 / 21 / 35 |
+| `mp3/kitchen_sink.mp3` | `helpers.mp3.kitchen_sink_mp3()` | An ID3v2.3 tag with every kind of frame (artist, composer, encoded by, dates, comment, lyrics, synchronized lyrics, user text and URLs, an embedded object, the cover photo with GPS, PRIV, UFID, a POPM rating with an e-mail address, an OWNE purchase) and data hidden in its padding; an appended ID3v2.4 tag; an APEv2 tag with the cover again; Lyrics3 v2; TAG+ and ID3v1.1 | 30 / 47 / 21 / 34 |
 
 ## WAV
 
 | File | How it was made | Metadata | Risk |
 |---|---|---|---|
 | `wav/clean.wav` | `helpers.wav.wav()` | None: one second of a 440 Hz tone, 8 kHz, mono, 16-bit | 0 / 0 / 0 / 7 |
-| `wav/kitchen_sink.wav` | `helpers.wav.kitchen_sink_wav()` | LIST INFO (title, artist, comments, date, software, engineer), bext (description, originator "ZOOM H5", reference, date and time, UMID, coding history), iXML (project, scene, a note, a location with GPS), axml, XMP in `_PMX`, an ID3v2.3 tag in an `id3 ` chunk (POPM with an e-mail address, the cover photo with GPS), cue points with labels and notes (one with an e-mail address), sampler loops with the sampler's identity, a JUNK chunk with hidden data and a PEAK chunk; a stereo tone | 16 / 32 / 18 / 25 |
+| `wav/kitchen_sink.wav` | `helpers.wav.kitchen_sink_wav()` | LIST INFO (title, artist, comments, date, software, engineer), bext (description, originator "ZOOM H5", reference, date and time, UMID, coding history), iXML (project, scene, a note, a location with GPS), axml, XMP in `_PMX`, an ID3v2.3 tag in an `id3 ` chunk (POPM with an e-mail address, the cover photo with GPS), cue points with labels and notes (one with an e-mail address), sampler loops with the sampler's identity, a JUNK chunk with hidden data and a PEAK chunk; a stereo tone | 16 / 33 / 18 / 24 |
 
 ## FLAC
 
@@ -156,7 +156,7 @@ MD5 of the audio, so any FLAC decoder plays them and can check them.
 | File | How it was made | Metadata | Risk |
 |---|---|---|---|
 | `flac/clean.flac` | `helpers.flac.flac()` | None: the tone of `wav/clean.wav` in verbatim (uncompressed) frames | 0 / 0 / 0 / 8 |
-| `flac/kitchen_sink.flac` | `helpers.flac.kitchen_sink_flac()` | An ID3v2.3 tag before the stream; Vorbis comments (artist, date, comment, a contact e-mail address, a location, encoder); a PICTURE block with the cover photo with GPS; an APPLICATION block; a seek table; a cue sheet (kept by strip unless `--paranoid`); PADDING with hidden data; a stereo tone in compressed (fixed predictor) frames | 14 / 20 / 11 / 23 |
+| `flac/kitchen_sink.flac` | `helpers.flac.kitchen_sink_flac()` | An ID3v2.3 tag before the stream; Vorbis comments (artist, date, comment, a contact e-mail address, a location, encoder); a PICTURE block with the cover photo with GPS; an APPLICATION block; a seek table; a cue sheet (kept by strip unless `--paranoid`); PADDING with hidden data; a stereo tone in compressed (fixed predictor) frames | 14 / 21 / 11 / 22 |
 
 ## Archives (ZIP, TAR, gzip, bzip2, xz)
 
@@ -171,13 +171,13 @@ itself, and `strip --deep` the files inside too.
 | File | How it was made | Metadata | Risk |
 |---|---|---|---|
 | `zip/clean.zip` | `helpers.zip.build_zip()`, the way metaex writes ZIP files | None | 0 / 0 / 0 / 0 |
-| `zip/kitchen_sink.zip` | `kitchen_sink_zip()` in the generator | Entry times, extended timestamp, NTFS and Unix owner extra fields, Unix permissions and Windows attributes, archive and entry comments (one with an e-mail address), a `__MACOSX/` folder with an AppleDouble file holding a quarantine record and "where from" URLs, `.DS_Store`, `Thumbs.db`, `desktop.ini`, a name in `Users/jane.doe/`, the photo with GPS, a DOCX by Jane Doe, a script in front of the archive and a note after it | 21 / 40 / 10 / 30 |
+| `zip/kitchen_sink.zip` | `kitchen_sink_zip()` in the generator | Entry times, extended timestamp, NTFS and Unix owner extra fields, Unix permissions and Windows attributes, archive and entry comments (one with an e-mail address), a `__MACOSX/` folder with an AppleDouble file holding a quarantine record and "where from" URLs, `.DS_Store`, `Thumbs.db`, `desktop.ini`, a name in `Users/jane.doe/`, the photo with GPS, a DOCX by Jane Doe, a script in front of the archive and a note after it | 21 / 41 / 10 / 29 |
 | `tar/clean.tar` | `helpers.tar.build_tar()`, the way metaex writes TAR files | None | 0 / 0 / 0 / 0 |
-| `tar/kitchen_sink.tar` | `kitchen_sink_tar()` in the generator | A global pax header with a comment, pax times, owner names and extended attributes (quarantine, "where from" URLs), owner IDs, GNU long name and access and change times, an AppleDouble file, a relative symbolic link, folders in `home/jane.doe/`, the photo with GPS, data in the padding after a file and after the end of the archive | 25 / 22 / 7 / 8 |
-| `tar/kitchen_sink.tar.gz` | `tar/kitchen_sink.tar` in `helpers.gz.gzip()` | Everything in `kitchen_sink.tar`, plus the gzip file name, modification time, operating system, comment and an extra field | 25 / 24 / 8 / 10 |
+| `tar/kitchen_sink.tar` | `kitchen_sink_tar()` in the generator | A global pax header with a comment, pax times, owner names and extended attributes (quarantine, "where from" URLs), owner IDs, GNU long name and access and change times, an AppleDouble file, a relative symbolic link, folders in `home/jane.doe/`, the photo with GPS, data in the padding after a file and after the end of the archive | 25 / 23 / 7 / 7 |
+| `tar/kitchen_sink.tar.gz` | `tar/kitchen_sink.tar` in `helpers.gz.gzip()` | Everything in `kitchen_sink.tar`, plus the gzip file name, modification time, operating system, comment and an extra field | 25 / 25 / 8 / 9 |
 | `tar/notes.tar.bz2` | A small TAR in `helpers.bzip2.compress()` | A file owned by `jane.doe` with a pax time | 0 / 2 / 1 / 0 |
 | `tar/notes.tar.xz` | The same TAR in `helpers.xz.xz()` | A file owned by `jane.doe` with a pax time | 0 / 2 / 1 / 0 |
-| `tar/photo.jpg.gz` | `jpeg/gps_camera.jpg` in `helpers.gz.gzip()` | The gzip file name, modification time and operating system, and the photo's metadata | 12 / 15 / 6 / 8 |
+| `tar/photo.jpg.gz` | `jpeg/gps_camera.jpg` in `helpers.gz.gzip()` | The gzip file name, modification time and operating system, and the photo's metadata | 12 / 16 / 6 / 7 |
 
 ## Damaged files (`malformed/`)
 

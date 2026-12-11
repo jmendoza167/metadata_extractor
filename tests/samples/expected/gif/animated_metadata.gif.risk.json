@@ -2,9 +2,9 @@
   "path": "gif/animated_metadata.gif",
   "summary": {
     "critical": 2,
-    "high": 11,
+    "high": 12,
     "medium": 0,
-    "low": 5
+    "low": 4
   },
   "findings": [
     {
@@ -58,6 +58,12 @@
     {
       "level": "high",
       "section": "XMP",
+      "label": "dc:subject",
+      "value": "holiday; beach"
+    },
+    {
+      "level": "high",
+      "section": "XMP",
       "label": "xmpMM:History[1]/stEvt:action",
       "value": "created"
     },
@@ -96,12 +102,6 @@
       "section": "XMP",
       "label": "tiff:Orientation",
       "value": "1"
-    },
-    {
-      "level": "low",
-      "section": "XMP",
-      "label": "dc:subject",
-      "value": "holiday; beach"
     },
     {
       "level": "low",

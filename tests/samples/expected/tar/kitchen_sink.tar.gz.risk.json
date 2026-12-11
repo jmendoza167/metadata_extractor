@@ -2,9 +2,9 @@
   "path": "tar/kitchen_sink.tar.gz",
   "summary": {
     "critical": 25,
-    "high": 24,
+    "high": 25,
     "medium": 8,
-    "low": 10
+    "low": 9
   },
   "findings": [
     {
@@ -280,6 +280,12 @@
     {
       "level": "high",
       "section": "home/jane.doe/plans/floor plan.jpg: XMP",
+      "label": "dc:subject",
+      "value": "holiday; beach"
+    },
+    {
+      "level": "high",
+      "section": "home/jane.doe/plans/floor plan.jpg: XMP",
       "label": "xmpMM:History[1]/stEvt:action",
       "value": "created"
     },
@@ -402,12 +408,6 @@
       "section": "home/jane.doe/plans/floor plan.jpg: XMP",
       "label": "tiff:Orientation",
       "value": "1"
-    },
-    {
-      "level": "low",
-      "section": "home/jane.doe/plans/floor plan.jpg: XMP",
-      "label": "dc:subject",
-      "value": "holiday; beach"
     }
   ],
   "warnings": [

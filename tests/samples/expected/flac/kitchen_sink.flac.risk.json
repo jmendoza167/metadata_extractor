@@ -2,9 +2,9 @@
   "path": "flac/kitchen_sink.flac",
   "summary": {
     "critical": 14,
-    "high": 20,
+    "high": 21,
     "medium": 11,
-    "low": 23
+    "low": 22
   },
   "findings": [
     {
@@ -186,6 +186,12 @@
       "section": "PICTURE block 1 (JPEG): XMP",
       "label": "dc:creator",
       "value": "Jane Doe"
+    },
+    {
+      "level": "high",
+      "section": "PICTURE block 1 (JPEG): XMP",
+      "label": "dc:subject",
+      "value": "holiday; beach"
     },
     {
       "level": "high",
@@ -408,12 +414,6 @@
       "section": "PICTURE block 1 (JPEG): XMP",
       "label": "tiff:Orientation",
       "value": "1"
-    },
-    {
-      "level": "low",
-      "section": "PICTURE block 1 (JPEG): XMP",
-      "label": "dc:subject",
-      "value": "holiday; beach"
     }
   ],
   "warnings": [

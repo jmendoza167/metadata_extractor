@@ -2,9 +2,9 @@
   "path": "xlsx/kitchen_sink.xlsx",
   "summary": {
     "critical": 17,
-    "high": 43,
+    "high": 44,
     "medium": 15,
-    "low": 32
+    "low": 31
   },
   "findings": [
     {
@@ -346,6 +346,12 @@
     {
       "level": "high",
       "section": "xl/media/image1.jpeg (JPEG): XMP",
+      "label": "dc:subject",
+      "value": "holiday; beach"
+    },
+    {
+      "level": "high",
+      "section": "xl/media/image1.jpeg (JPEG): XMP",
       "label": "xmpMM:History[1]/stEvt:action",
       "value": "created"
     },
@@ -642,12 +648,6 @@
       "section": "xl/media/image1.jpeg (JPEG): XMP",
       "label": "tiff:Orientation",
       "value": "1"
-    },
-    {
-      "level": "low",
-      "section": "xl/media/image1.jpeg (JPEG): XMP",
-      "label": "dc:subject",
-      "value": "holiday; beach"
     }
   ],
   "warnings": [

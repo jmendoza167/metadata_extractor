@@ -2,9 +2,9 @@
   "path": "wav/kitchen_sink.wav",
   "summary": {
     "critical": 16,
-    "high": 32,
+    "high": 33,
     "medium": 18,
-    "low": 25
+    "low": 24
   },
   "findings": [
     {
@@ -198,6 +198,12 @@
       "section": "XMP",
       "label": "dc:creator",
       "value": "Jane Doe"
+    },
+    {
+      "level": "high",
+      "section": "XMP",
+      "label": "dc:subject",
+      "value": "holiday; beach"
     },
     {
       "level": "high",
@@ -498,12 +504,6 @@
       "section": "XMP",
       "label": "tiff:Orientation",
       "value": "1"
-    },
-    {
-      "level": "low",
-      "section": "XMP",
-      "label": "dc:subject",
-      "value": "holiday; beach"
     },
     {
       "level": "low",

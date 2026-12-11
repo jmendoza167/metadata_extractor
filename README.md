@@ -73,7 +73,7 @@ output on the synthetic
 ```
 $ metaex risk photo.jpg
 metaex risk: photo.jpg
-20 critical, 17 high, 8 medium, 28 low
+20 critical, 19 high, 8 medium, 26 low
 
 Notes:
   ! embedded thumbnail may show the original, uncropped image
@@ -90,7 +90,7 @@ CRITICAL (20)
   Thumbnail: Embedded thumbnail             JPEG, 123 bytes
   ...
 
-HIGH (17)
+HIGH (19)
   EXIF: Make                                ExampleCam
   EXIF: Model                               Model X
   EXIF: DateTimeOriginal                    2024-05-01T14:30:00+02:00
@@ -103,7 +103,7 @@ MEDIUM (8)
   ICC profile: Device manufacturer          ACME
   ...
 
-LOW (28)
+LOW (26)
   ...
 
 Run "metaex strip photo.jpg" to remove these.
@@ -111,7 +111,8 @@ Run "metaex strip photo.jpg" to remove these.
 
 **Critical** findings identify you or a place (GPS, serials, names,
 accounts, paths, thumbnails, deleted text, hidden data); **high**
-describe your devices, dates, software, comments or edit history;
+describe your devices, dates, software, keywords, comments or edit
+history;
 **medium** and **low** are technical details. Turn colors off with
 `--no-color` or `NO_COLOR`.
 
@@ -298,9 +299,9 @@ Summary: 7 entries
 
 Findings in the examined files:
   critical  63 (in 4 files)
-  high      90 (in 4 files)
+  high      95 (in 4 files)
   medium    30 (in 4 files)
-  low       80 (in 5 files)
+  low       75 (in 5 files)
 
 Files with critical findings (4):
   photos/2024/beach.jpg: 20 critical

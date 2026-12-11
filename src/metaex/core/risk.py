@@ -8,8 +8,8 @@ Levels:
   identifies your exact device or you by name (GPS, thumbnails, MPF images,
   data after the end of the image or hidden inside the image data, serial
   numbers, owner name, local file paths in SVG, which reveal user names)
-- high: identifies device model, dates, authors, software, edit history and
-  document IDs, download origin, comments, PNG text chunks, AI generation
+- high: identifies device model, dates, authors, keywords, software, edit
+  history and document IDs, download origin, comments, PNG text chunks, AI generation
   data (prompts, settings), PNG modification time, Content Credentials (C2PA),
   GIF plain text and unknown application extensions (contents unknown),
   SVG metadata, processing instructions and editor data
@@ -106,20 +106,33 @@ HIGH_SECTIONS = {"mark_of_the_web", "comments",
                  "svg_metadata", "processing_instructions", "editor",
                  # SVG: elements, attributes and text that are not part of the drawing
                  "svg_other"}
+HIGH_FIELDS = {
+    ("photoshop", "0x03f0"),  # caption
+    ("photoshop", "0x040b"),  # URL (of the copyright owner)
+    ("photoshop", "0x041e"),  # URL list
+}
 HIGH_NAMES = {
     # device
-    "Make", "Model", "UniqueCameraModel", "MakerNote", "ImageUniqueID", "CameraFirmware",
+    "Make", "Model", "DroneModel", "UniqueCameraModel", "MakerNote", "ImageUniqueID",
+    "CameraFirmware",
     # people and descriptions
     "Artist", "Copyright", "ImageDescription", "UserComment", "Photographer", "ImageEditor",
     "ImageTitle", "DocumentName", "creator", "rights", "contributor", "publisher",
     "description", "title", "CaptionWriter", "AuthorsPosition", "CreatorContactInfo",
-    "PersonInImage", "Regions", "Name",
+    "PersonInImage", "Regions", "Name", "Owner", "WebStatement",
+    "PersonInImageWDetails", "OrganisationInImageName", "PersonDisplayName",
+    "PersonEmailDigest", "PersonLiveIdCID", "CopyrightOwner", "ImageCreator", "ImageSupplier",
+    "Licensor",
+    # keywords: photo programs also write the names of people and places there
+    "subject", "Keywords", "SupplementalCategories", "hierarchicalSubject", "TagsList",
+    "LastKeywordXMP", "LastKeywordIPTC",
     # software
     "Software", "HostComputer", "ProcessingSoftware", "CreatorTool", "softwareAgent",
-    "OriginatingProgram", "ProgramVersion",
+    "OriginatingProgram", "ProgramVersion", "RAWDevelopingSoftware", "ImageEditingSoftware",
+    "MetadataEditingSoftware",
     # edit history and document identity
     "History", "DocumentID", "OriginalDocumentID", "InstanceID", "DerivedFrom", "Ingredients",
-    "PreservedFileName",
+    "PreservedFileName", "RawFileName", "DocumentAncestors", "Manifest", "ManagedFrom", "Pantry",
     # places and people (IPTC / XMP)
     "City", "State", "Country", "CountryCode", "Location", "Sublocation", "LocationCreated",
     "LocationShown", "Sub-location", "Province-State", "Country-PrimaryLocationName",
@@ -430,7 +443,7 @@ def classify(section_key: str, field_key: str, label: str = "", value: str = "")
             or any(n in CRITICAL_NAMES or n.endswith("SerialNumber") or is_gps_name(n)
                    for n in names)):
         return CRITICAL
-    if (section_key in HIGH_SECTIONS
+    if (section_key in HIGH_SECTIONS or (section_key, field_key) in HIGH_FIELDS
             or any(n in HIGH_NAMES or n.startswith("XP") or _is_date(n) for n in names)):
         return HIGH
     if (section_key in MEDIUM_SECTIONS or (section_key, field_key) in MEDIUM_FIELDS

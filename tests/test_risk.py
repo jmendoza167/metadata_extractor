@@ -1,6 +1,7 @@
 import pytest
 
 from helpers.jpeg import kitchen_sink_jpeg
+from metaex.core import exif_tags, xmp
 from metaex.core.result import Section
 from metaex.core.risk import CRITICAL, HIGH, LOW, MEDIUM, assess, classify, counts
 from metaex.formats import jpeg
@@ -241,3 +242,20 @@ def test_assess_svg_with_an_embedded_photo():
     assert ("Local file paths", "inkscape:export-filename on <svg>") in critical
     assert ("Embedded image 1 (JPEG): GPS", "Coordinates") in critical
     assert any(f.section == "Editor data" and f.level == HIGH for f in findings)
+
+
+def test_every_name_shown_as_sensitive_is_at_least_medium():
+    """show marks these with a star; risk rated some of them low."""
+    for name in xmp.SENSITIVE_NAMES:
+        assert classify("xmp", f"x:{name}", f"x:{name}") != LOW, name
+    for name in exif_tags.SENSITIVE_NAMES:
+        assert classify("exif", name, name) != LOW, name
+
+
+@pytest.mark.parametrize("section, key, label", [
+    ("iptc", "2:25", "Keywords"), ("xmp", "lr:hierarchicalSubject[1]", ""),
+    ("xmp", "digiKam:TagsList[1]", ""), ("xmp", "crs:RawFileName", ""),
+    ("xmp", "photoshop:DocumentAncestors[1]", ""), ("xmp", "xmpRights:Owner[1]", ""),
+    ("photoshop", "0x040b", "0x040B URL")])
+def test_names_of_people_and_files_are_high(section, key, label):
+    assert classify(section, key, label) == HIGH
