@@ -130,3 +130,16 @@ def test_the_self_check(monkeypatch):
 def test_checked_layout():
     found = checked_layout(KITCHEN)
     assert found.audio_end == len(KITCHEN)
+
+
+def test_data_in_unused_bytes_of_kept_blocks_is_shown_and_removed():
+    """Regression: strip kept it, and show and verify said nothing."""
+    seek = f.seektable((0, 0, 4096))
+    data = f.flac((f.SEEKTABLE, seek + b"\xff" * 8 + b"Jane Doe!!"),
+                  (f.CUESHEET, f.cuesheet([(1, 0, "FR\0Jane")], catalog="123\0Jane Doe")))
+    (hidden,) = [s for s in flac.parse(data)["sections"] if s.key == "hidden_block_data"]
+    assert [x.value for x in hidden.fields] == ["10 non-zero bytes in placeholder points",
+                                                "12 non-zero bytes"]
+    found = flac.layout(strip(data))
+    assert found.first(f.SEEKTABLE).data == seek + b"\xff" * 8 + bytes(10)
+    assert found.first(f.CUESHEET).data == f.cuesheet([(1, 0, "FR")], catalog="123")

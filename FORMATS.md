@@ -429,13 +429,15 @@ Extension: `.flac`.
   blocks, APPLICATION blocks, the seek table, the cue sheet, padding, and
   ID3v2, ID3v1 or APE tags some programs add around the stream.
 - **strip keeps** STREAMINFO (with the MD5 of the audio, which lets players
-  check it), the seek table, and every byte from the first audio frame to
-  the end of the last.
+  check it), the seek table (the unused bytes of its placeholder points are
+  set to zero), and every byte from the first audio frame to the end of the
+  last.
 - **strip removes** Vorbis comments, pictures, application blocks,
   padding, ID3 and APE tags and hidden data.
 - **Kept by default because players use it**: the cue sheet (track
   positions; it can hold the disc's catalog number and the tracks' ISRC
-  codes). Its reserved bytes are set to zero.
+  codes). Its reserved bytes, and anything after the end of those texts, are
+  set to zero.
 - **Options**: `--paranoid` removes the cue sheet too.
 - **verify** compares STREAMINFO and the audio frames with the original by
   SHA-256.

@@ -620,13 +620,27 @@ class CueSheet:
     reserved_nonzero: int
 
 
+def _text_end(field: bytes) -> int:
+    """Where the text of a NUL-padded field ends."""
+    end = field.find(b"\x00")
+    return len(field) if end < 0 else end
+
+
+def clean_seektable(raw: bytes) -> bytes:
+    """The SEEKTABLE with the unused bytes of its placeholder points zeroed."""
+    points = (raw[i:i + SEEKPOINT_SIZE] for i in range(0, len(raw), SEEKPOINT_SIZE))
+    return b"".join(p[:8] + bytes(len(p) - 8) if p.startswith(b"\xff" * 8) else p
+                    for p in points)
+
+
 def parse_cuesheet(raw: bytes) -> CueSheet:
     if len(raw) < CUESHEET_HEADER:
         raise MalformedFileError("CUESHEET block is truncated")
-    catalog = raw[0:128].split(b"\x00", 1)[0].decode("latin-1")
+    end = _text_end(raw[:128])
+    catalog = raw[:end].decode("latin-1")
     lead_in = int.from_bytes(raw[128:136], "big")
     is_cd = bool(raw[136] & 0x80)
-    reserved = (raw[136] & 0x7F) + sum(1 for b in raw[137:395] if b)
+    reserved = sum(1 for b in raw[end:128] + bytes([raw[136] & 0x7F]) + raw[137:395] if b)
     count = raw[395]
     pos = CUESHEET_HEADER
     tracks = []
@@ -635,7 +649,8 @@ def parse_cuesheet(raw: bytes) -> CueSheet:
             raise MalformedFileError("CUESHEET block is truncated")
         t = raw[pos:pos + CUESHEET_TRACK]
         indexes = t[35]
-        reserved += (t[21] & 0x3F) + sum(1 for b in t[22:35] if b)
+        end = 9 + _text_end(t[9:21])
+        reserved += sum(1 for b in t[end:21] + bytes([t[21] & 0x3F]) + t[22:35] if b)
         pos += CUESHEET_TRACK
         if pos + CUESHEET_INDEX * indexes > len(raw):
             raise MalformedFileError("CUESHEET block is truncated")
@@ -643,22 +658,24 @@ def parse_cuesheet(raw: bytes) -> CueSheet:
             reserved += sum(1 for b in raw[pos + 9 + 12 * i:pos + 12 + 12 * i] if b)
         pos += CUESHEET_INDEX * indexes
         tracks.append((t[8], int.from_bytes(t[0:8], "big"),
-                       t[9:21].split(b"\x00", 1)[0].decode("latin-1"), indexes))
+                       t[9:end].decode("latin-1"), indexes))
     if pos != len(raw):
         reserved += len(raw) - pos
     return CueSheet(catalog, lead_in, is_cd, tracks, reserved)
 
 
 def clean_cuesheet(raw: bytes) -> bytes:
-    """The CUESHEET with its reserved bits and bytes set to zero (and nothing
-    after its last track)."""
+    """The CUESHEET with its reserved bits and bytes, and those after the end of
+    its texts, set to zero (and nothing after its last track)."""
     sheet = parse_cuesheet(raw)
     out = bytearray(raw[:CUESHEET_HEADER])
+    out[:128] = raw[:_text_end(raw[:128])].ljust(128, b"\x00")
     out[136] &= 0x80
     out[137:395] = bytes(258)
     pos = CUESHEET_HEADER
     for _number, _offset, _isrc, indexes in sheet.tracks:
         track = bytearray(raw[pos:pos + CUESHEET_TRACK])
+        track[9:21] = track[9:9 + _text_end(track[9:21])].ljust(12, b"\x00")
         track[21] &= 0xC0
         track[22:35] = bytes(13)
         out += track
@@ -704,6 +721,12 @@ def padding_sections(found: FlacLayout, warnings: list[str]) -> list[Section]:
         else:
             padding.add(f"padding_{block.offset}", f"PADDING block at offset {block.offset}",
                         f"{len(block.data)} zero bytes")
+    for block in found.all(SEEKTABLE):
+        unused = sum(a != b for a, b in zip(block.data, clean_seektable(block.data)))
+        if unused:
+            total += unused
+            hidden.add(f"seektable_{block.offset}", "Unused bytes of the SEEKTABLE",
+                       f"{unused} non-zero bytes in placeholder points", sensitive=True)
     for block in found.all(CUESHEET):
         try:
             reserved = parse_cuesheet(block.data).reserved_nonzero
@@ -851,13 +874,13 @@ def checked_layout(data: bytes) -> FlacLayout:
 
 
 def kept_blocks(found: FlacLayout, paranoid: bool = False) -> list[tuple[int, bytes]]:
-    """(type, payload) of the blocks a stripped FLAC holds: STREAMINFO and
-    SEEKTABLE as they are, and (unless ``paranoid``) the CUESHEET with its
-    reserved bytes set to zero."""
+    """(type, payload) of the blocks a stripped FLAC holds: STREAMINFO as it
+    is, and the SEEKTABLE and (unless ``paranoid``) the CUESHEET with their
+    unused bytes set to zero."""
     out = [(STREAMINFO, found.blocks[0].data)]
     seek = found.first(SEEKTABLE)
     if seek is not None:
-        out.append((SEEKTABLE, seek.data))
+        out.append((SEEKTABLE, clean_seektable(seek.data)))
     cue = found.first(CUESHEET)
     if cue is not None and not paranoid:
         out.append((CUESHEET, clean_cuesheet(cue.data)))
@@ -873,9 +896,10 @@ def strip(data: bytes | bytearray | memoryview, *, keep_orientation: bool = True
           paranoid: bool = False) -> bytes:
     """Return a copy of the FLAC with all metadata removed (whitelist).
 
-    Kept: STREAMINFO (with the MD5 of the audio) and SEEKTABLE, byte for
-    byte, and every byte from the first frame to the end of the last. Kept
-    by default: the CUESHEET (track positions, with its reserved bytes set to
+    Kept: STREAMINFO (with the MD5 of the audio) and every byte from the
+    first frame to the end of the last, byte for byte, and the SEEKTABLE
+    (with the unused bytes of placeholder points set to zero). Kept by
+    default: the CUESHEET (track positions, with its reserved bytes set to
     zero); ``paranoid`` removes it too. Removed: VORBIS_COMMENT, PICTURE,
     APPLICATION, PADDING and reserved blocks, ID3v2 tags before the stream,
     ID3v1, APE and other tags after it, and anything after the last frame.
@@ -957,7 +981,7 @@ def verify_details(cleaned: bytes, original: bytes | None = None) -> dict:
     - The file must be well-formed, from "fLaC" to the end of the last
       frame: no tags before or after it, nothing after the last frame.
     - Block whitelist: STREAMINFO, at most one SEEKTABLE and at most one
-      CUESHEET (with its reserved bytes zero); anything else is a leftover.
+      CUESHEET (with their unused bytes zero); anything else is a leftover.
     - SHA-256 of STREAMINFO (with the MD5 of the decoded audio) and of
       every byte from the first frame to the end of the last, compared with
       the original's if one is given.
@@ -983,11 +1007,10 @@ def verify_details(cleaned: bytes, original: bytes | None = None) -> dict:
                                  f"{found.data_end - found.audio_end} bytes after the last "
                                  "frame"))
     for blk in found.blocks:
-        if blk.type in (STREAMINFO, SEEKTABLE):
+        clean = {SEEKTABLE: clean_seektable, CUESHEET: clean_cuesheet}.get(blk.type)
+        if blk.type == STREAMINFO or (clean and clean(blk.data) == blk.data):
             continue
-        if blk.type == CUESHEET and clean_cuesheet(blk.data) == blk.data:
-            continue
-        what = ("reserved bytes are not zero" if blk.type == CUESHEET
+        what = ("reserved bytes are not zero" if clean
                 else "not allowed in a cleaned FLAC")
         out["leftovers"].append(("FLAC structure", f"{blk.name} block at offset {blk.offset}",
                                  f"{what} ({len(blk.data)} bytes)"))

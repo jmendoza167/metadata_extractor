@@ -48,6 +48,10 @@ def test_an_unstripped_file_has_leftovers():
     (f.flac((f.APPLICATION, b"test")), "APPLICATION block"),
     (f.flac((9, b"x")), "Block of reserved type 9"),
     (f.flac((f.CUESHEET, f.cuesheet(reserved=b"\x01"))), "CUESHEET block"),
+    # Regression: text after the end of a field, and placeholder seek points.
+    (f.flac((f.CUESHEET, f.cuesheet(catalog="123\0Jane Doe"))), "CUESHEET block"),
+    (f.flac((f.CUESHEET, f.cuesheet([(1, 0, "FR\0Jane")]))), "CUESHEET block"),
+    (f.flac((f.SEEKTABLE, b"\xff" * 8 + b"Jane Doe!!")), "SEEKTABLE block"),
     (f.flac(after=at.id3v1()), "ID3v1 tag"),
     (f.flac(after=bytes(4)), "data at offset"),
     (f.flac(before=b.tag(padding=10)), "ID3v2 tag at offset 0"),

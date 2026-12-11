@@ -30,6 +30,9 @@ All notable changes to metaex are listed here. The format follows
   opening the archive.
 - `show` and `verify` now find data hidden in the padding of TAR extended
   headers. `verify` could call such an archive CLEAN.
+- FLAC: `strip` kept data hidden after the end of a cue sheet's texts and in
+  unused seek points, and `verify` called the file CLEAN. It is now shown,
+  reported and removed.
 
 ### Changed
 
