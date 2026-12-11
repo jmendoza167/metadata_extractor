@@ -52,6 +52,7 @@ All notable changes to metaex are listed here. The format follows
 - The same for property lists in macOS attributes (ZIP and TAR archives).
 - Crafted files no longer keep metaex busy for minutes: synchronised lyrics
   with many lines in an ID3 tag.
+- The same for XMP with very long element names.
 
 ## [0.1.1] - 2026-11-30
 

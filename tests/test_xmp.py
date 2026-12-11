@@ -1,3 +1,5 @@
+import time
+
 import pytest
 
 from helpers.jpeg import SAMPLE_XMP
@@ -89,3 +91,24 @@ def test_typed_nodes_are_read_like_descriptions():
               b'</cc:Work></rdf:RDF>')
     props = {p.path: p.value for p in parse_xmp(packet).properties}
     assert props == {"dc:date": "2024", "dc:creator/cc:Agent/dc:title": "Jane"}
+
+
+RDF = ('<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:a="urn:a">'
+       "<rdf:Description>{}</rdf:Description></rdf:RDF>")
+
+
+def test_long_names_around_many_properties_are_bounded():
+    """Regression: every path repeats the names around it (a 2 MB name around
+    2000 elements took 12 seconds and gigabytes of memory)."""
+    name = "a:" + "n" * 1_000_000
+    start = time.perf_counter()
+    found, warnings = props(RDF.format(f"<{name}>" + "<a:x/>" * 100_000 + f"</{name}>"))
+    assert time.perf_counter() - start < 10
+    assert 0 < len(found) < 20
+    assert warnings == ["XMP has very long property names; not every property is shown"]
+
+
+def test_the_number_of_properties_is_capped():
+    found, warnings = props(RDF.format("".join(f"<a:x{n}/>" for n in range(10_001))))
+    assert len(found) == 10_000
+    assert warnings == ["XMP has more than 10000 properties; the rest are not shown"]

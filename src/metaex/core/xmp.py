@@ -22,6 +22,9 @@ from metaex.core.result import Section
 MAX_XMP_SIZE = 16 * 1024 * 1024
 MAX_PROPERTIES = 10_000
 MAX_DEPTH = 64
+MAX_PATH_CHARS = 16 * 1024 * 1024
+"""Characters of property paths built at most. A path repeats the names of
+the elements around it, and a name can be as long as the packet."""
 
 RDF_NS = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
 XML_NS = "http://www.w3.org/XML/1998/namespace"
@@ -119,12 +122,12 @@ def parse_xmp(packet: bytes) -> XmpResult:
         return walker.result
     # rdf:Description nodes, and typed nodes such as <cc:Work> (an RDF
     # shorthand for a Description with an rdf:type, used in SVG metadata).
-    for node in rdf:
-        if isinstance(node.tag, str):
-            walker.description(node, "", 0)
-    if walker.truncated:
-        walker.result.warnings.append(
-            f"XMP has more than {MAX_PROPERTIES} properties; the rest are not shown")
+    try:
+        for node in rdf:
+            if isinstance(node.tag, str):
+                walker.description(node, "", 0)
+    except _Full as exc:
+        walker.result.warnings.append(str(exc))
     gps = [p.path for p in walker.result.properties if _is_gps(p.path)]
     if gps:
         walker.result.warnings.append(
@@ -175,11 +178,15 @@ def is_sensitive_path(path: str) -> bool:
     )
 
 
+class _Full(Exception):
+    """The properties read so far reach a limit."""
+
+
 class _Walker:
     def __init__(self, prefixes: dict[str, str]) -> None:
         self.prefixes = prefixes
         self.result = XmpResult()
-        self.truncated = False
+        self.path_chars = 0
 
     def qname(self, tag: str) -> str:
         if tag.startswith("{"):
@@ -188,10 +195,15 @@ class _Walker:
             return f"{prefix}:{local}"
         return tag
 
+    def count(self, path: str) -> None:
+        self.path_chars += len(path)
+        if self.path_chars > MAX_PATH_CHARS:
+            raise _Full("XMP has very long property names; not every property is shown")
+
     def emit(self, path: str, value: str) -> None:
         if len(self.result.properties) >= MAX_PROPERTIES:
-            self.truncated = True
-            return
+            raise _Full(f"XMP has more than {MAX_PROPERTIES} properties; the rest are not shown")
+        self.count(path)
         self.result.properties.append(XmpProperty(path, value, is_sensitive_path(path)))
 
     @staticmethod
@@ -201,12 +213,14 @@ class _Walker:
 
     def description(self, desc: ET.Element, prefix: str, depth: int) -> None:
         """Properties of an rdf:Description: attributes and child elements."""
+        self.count(prefix)
         for k, v in self._plain_attrs(desc):
             self.emit(prefix + self.qname(k), v)
         for child in desc:
             self.prop(child, prefix + self.qname(child.tag), depth + 1)
 
     def prop(self, elem: ET.Element, path: str, depth: int) -> None:
+        self.count(path)
         if depth > MAX_DEPTH:
             self.emit(path, "(nested too deeply; not shown)")
             return
