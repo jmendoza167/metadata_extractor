@@ -69,6 +69,8 @@ All notable changes to metaex are listed here. The format follows
 - A TAR archive with an invalid size in a pax header stopped metaex with an
   internal error, and one with many global records could use gigabytes of
   memory.
+- A negative thumbnail offset in EXIF data is reported as invalid instead of
+  showing other bytes as the thumbnail.
 
 ## [0.1.1] - 2026-11-30
 

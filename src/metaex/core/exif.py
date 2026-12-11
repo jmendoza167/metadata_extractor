@@ -660,7 +660,7 @@ def exif_thumbnail(st: TiffStructure, problems: list[str] | None = None) -> Thum
     length = ifd1.value(JPEG_INTERCHANGE_FORMAT_LENGTH)
     if offset is None and length is None:
         return None
-    if not isinstance(offset, int) or not isinstance(length, int) or length <= 0:
+    if not isinstance(offset, int) or not isinstance(length, int) or offset < 0 or length <= 0:
         if problems is not None:
             problems.append("EXIF thumbnail pointer is invalid; thumbnail not read")
         return None

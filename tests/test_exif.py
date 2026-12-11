@@ -502,3 +502,12 @@ def test_exposure_time_too_small_to_invert():
     tiff = build_tiff(exif=[(0x829A, DOUBLE, 5e-324)])
     (section,) = exif_sections(parse_tiff(tiff))
     assert section.get("ExposureTime").value == "4.94066e-324 s"
+
+
+def test_a_negative_thumbnail_offset_is_invalid():
+    """Regression: it was counted from the end of the data, so other bytes of
+    the EXIF data were shown and extracted as the thumbnail."""
+    tiff = build_tiff([(0x010F, ASCII, "Maker")], ifd1=[(0x0201, SLONG, -20), (0x0202, LONG, 10)])
+    problems = []
+    assert exif.exif_thumbnail(parse_tiff(tiff), problems) is None
+    assert problems == ["EXIF thumbnail pointer is invalid; thumbnail not read"]

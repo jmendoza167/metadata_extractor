@@ -265,3 +265,8 @@ def test_random_mutations_only_raise_malformed_file_error():
         render_json(report)
         outcomes["ok"] += 1
     assert outcomes["ok"] > 1000  # most mutations still leave a parseable JPEG
+
+
+def test_empty_jfxx_thumbnail_has_no_negative_size():
+    (section,) = jpeg.parse(make_jpeg(app(0, b"JFXX\x00")))["sections"]
+    assert section.get("jfxx_thumbnail").value == "unknown format, 0 bytes"

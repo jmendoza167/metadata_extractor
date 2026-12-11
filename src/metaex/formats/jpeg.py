@@ -536,7 +536,7 @@ def app0_sections(structure: JpegStructure, warnings: list[str]) -> list[Section
         elif p.startswith(b"JFXX\x00"):
             kinds = {0x10: "JPEG", 0x11: "1-byte palette", 0x13: "RGB"}
             kind = kinds.get(p[5], "unknown format") if len(p) > 5 else "unknown format"
-            section.add("jfxx_thumbnail", "JFXX thumbnail", f"{kind}, {len(p) - 6} bytes",
+            section.add("jfxx_thumbnail", "JFXX thumbnail", f"{kind}, {max(0, len(p) - 6)} bytes",
                         sensitive=True)
             warnings.append(f"JFXX {exif.THUMBNAIL_WARNING}")
     return [section] if section.fields else []
