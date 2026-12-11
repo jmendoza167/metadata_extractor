@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from helpers import jpeg, png
-from helpers.ooxml import (GLOSSARY_TYPE, HIDDEN_TEXT_BODY, PRINTER_TYPE, RSIDS, SERVER_PATH,
+from helpers.ooxml import (GLOSSARY_TYPE, HIDDEN_TEXT_BODY, PPT, PRINTER_TYPE, RSIDS,
+                           SERVER_PATH,
                            SETTINGS_TYPE, TEMPLATE_PATH, TRACKED_BODY, VBA, WORD_MACRO, MS_REL,
                            add_embedded_workbook, add_external_data, add_glossary,
                            add_hidden_slide_and_notes, add_links_and_template, add_media,
@@ -206,3 +209,18 @@ def test_hidden_slides_and_speaker_notes():
 
 def test_no_hidden_content_in_pptx():
     assert pptx_format.hidden_section(open_package(pptx().build())) is None
+
+
+def test_slides_are_numbered_in_the_order_they_are_shown():
+    pkg = add_hidden_slide_and_notes(pptx())
+
+    def show_the_second_slide_first(pkg):
+        head, ids, tail = re.split(r"<p:sldIdLst>(.*)</p:sldIdLst>",
+                                   pkg.parts[PPT].decode("utf-8"))
+        first, second = re.findall(r"<p:sldId [^>]*>", ids)
+        pkg.parts[PPT] = f"{head}<p:sldIdLst>{second}{first}</p:sldIdLst>{tail}".encode()
+
+    pkg.finalizers.append(show_the_second_slide_first)
+    section = pptx_format.hidden_section(open_package(pkg.build()))
+    assert fields(section)["hidden_slide.ppt/slides/slide2.xml"] == (
+        "slide 1 (ppt/slides/slide2.xml)")

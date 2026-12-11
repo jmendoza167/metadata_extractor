@@ -103,6 +103,8 @@ All notable changes to metaex are listed here. The format follows
   sections kept metaex busy for minutes.
 - Recognizing a large crafted Word, Excel or PowerPoint 97-2003 file no
   longer takes minutes and gigabytes of memory.
+- PPTX: `show` numbered hidden slides by their place in an internal list,
+  not in the presentation, so it could name the wrong slide.
 
 ## [0.1.1] - 2026-11-30
 

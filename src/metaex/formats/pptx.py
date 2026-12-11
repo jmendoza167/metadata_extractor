@@ -8,7 +8,7 @@ hidden slides and speaker notes.
 
 from __future__ import annotations
 
-from metaex.core.ooxml import Package, add_person, comments_summary
+from metaex.core.ooxml import R_NS, Package, add_person, comments_summary
 from metaex.core.result import Section
 
 P_NS = "http://schemas.openxmlformats.org/presentationml/2006/main"
@@ -81,8 +81,15 @@ MAX_SAMPLE = 200
 
 
 def slide_parts(pkg: Package) -> list[str]:
-    return [n for n in (pkg.entry_name(p) for p in pkg.related(pkg.main, "slide"))
-            if n is not None]
+    """The slides in the order they are shown (p:sldIdLst), then any slide the
+    presentation links to without showing it. The order of the relationships
+    means nothing: PowerPoint writes them in any order."""
+    linked = pkg.related(pkg.main, "slide")
+    parts = set(linked)
+    by_id = {r.id: r.part for r in pkg.rels(pkg.main) if r.part in parts}
+    shown = [by_id.get(s.get("id", R_NS)) for s in pkg.xml(pkg.main).find_all(P_NS, "sldId")]
+    names = [pkg.entry_name(p) for p in shown + linked if p is not None]
+    return [n for n in dict.fromkeys(names) if n is not None]
 
 
 def notes_parts(pkg: Package) -> list[str]:
