@@ -3,8 +3,11 @@ and the XML parser and OLE2 detection they rely on."""
 
 from __future__ import annotations
 
+import struct
 import subprocess
 import sys
+import time
+import tracemalloc
 
 import pytest
 
@@ -328,3 +331,28 @@ def test_strip_refuses_legacy_and_encrypted_office_files(data, message, tmp_path
     show = subprocess.run([sys.executable, "-m", "metaex", "show", str(path)],
                           capture_output=True, text=True, encoding="utf-8")
     assert show.returncode == 0 and message in " ".join(show.stdout.split())
+
+
+def test_a_crafted_ole2_file_is_recognized_quickly():
+    """Its FAT list names one sector thousands of times, and its directory
+    runs through the whole file."""
+    sectors = 40_000
+    header = bytearray(ole2_files.legacy_word()[:512])
+    struct.pack_into("<II", header, 0x2C, sectors, 1)  # FAT sectors, first directory sector
+    struct.pack_into("<II", header, 0x44, 2, sectors)  # DIFAT chain
+    body = bytearray(512 * sectors)
+    for n in range(2, sectors - 1):
+        struct.pack_into("<I", body, 512 * n + 508, n + 1)
+    tracemalloc.start()
+    start = time.perf_counter()
+    assert ft.detect(bytes(header + body)) == ft.OLE2
+    assert time.perf_counter() - start < 10
+    assert tracemalloc.get_traced_memory()[1] < 200 * 1024 * 1024
+    tracemalloc.stop()
+
+
+def test_an_ole2_directory_with_too_many_entries_is_refused(monkeypatch):
+    monkeypatch.setattr(ole2, "MAX_DIR_ENTRIES", 8)
+    assert len(ole2.stream_names(ole2_files.ole2_file(*"abcdefg"))) == 8
+    with pytest.raises(MalformedFileError, match="too many entries"):
+        ole2.stream_names(ole2_files.ole2_file(*"abcdefgh"))

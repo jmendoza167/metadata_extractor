@@ -67,7 +67,8 @@ def stream_names(data: bytes | bytearray | memoryview) -> list[str]:
     fat_list = [header.u32("DIFAT entry") for _ in range(HEADER_DIFAT)]
     next_difat, seen = first_difat, set()
     for _ in range(min(difat_count, total_sectors)):
-        if next_difat in (END_OF_CHAIN, FREE_SECT) or next_difat in seen:
+        if (len(fat_list) >= fat_sectors or next_difat in (END_OF_CHAIN, FREE_SECT)
+                or next_difat in seen):
             break
         seen.add(next_difat)
         s = sector_reader(next_difat)
@@ -76,30 +77,31 @@ def stream_names(data: bytes | bytearray | memoryview) -> list[str]:
         next_difat = s.u32("next DIFAT sector")
     fat_list = [n for n in fat_list[:fat_sectors] if n not in (FREE_SECT, END_OF_CHAIN)]
 
-    fat: list[int] = []
-    for n in fat_list:
-        s = sector_reader(n)
-        fat += [s.u32("FAT entry") for _ in range(sector // 4)]
-
+    # Only the FAT sectors the directory needs are read: the list can name
+    # every sector of the file, or one sector many times.
+    per_fat = sector // 4
     names: list[str] = []
-    current, visited = first_dir, set()
+    current, visited, entries = first_dir, set(), 0
     while current != END_OF_CHAIN:
-        if current in visited or current >= len(fat) or len(visited) > total_sectors:
+        if current in visited or current >= len(fat_list) * per_fat or len(visited) > total_sectors:
             raise MalformedFileError("OLE2 directory chain is broken or loops")
         visited.add(current)
         s = sector_reader(current)
         for _ in range(sector // DIR_ENTRY_SIZE):
             entry = s.sub(s.tell(), DIR_ENTRY_SIZE, "OLE2 directory entry")
             s.skip(DIR_ENTRY_SIZE)
+            entries += 1
+            if entries > MAX_DIR_ENTRIES:
+                raise MalformedFileError("OLE2 directory has too many entries")
             raw = entry.read(64, "entry name")
             length = entry.u16("entry name length")
             kind = entry.u8("entry type")
             if kind == 0 or length < 2 or length > 64:
                 continue  # unused entry
             names.append(raw[:length - 2].decode("utf-16-le", errors="replace"))
-            if len(names) > MAX_DIR_ENTRIES:
-                raise MalformedFileError("OLE2 directory has too many entries")
-        current = fat[current]
+        fat = sector_reader(fat_list[current // per_fat])
+        fat.seek(4 * (current % per_fat))
+        current = fat.u32("FAT entry")
     return names
 
 
