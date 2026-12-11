@@ -8,6 +8,8 @@ share one.
 
 import re
 
+import pytest
+
 from helpers.odf import DECLS, Document, content_xml
 from helpers.ooxml import A_NS, AUTHOR_GUID, DECL, P188_NS, add_ppt_comments, pptx
 from metaex.core.odf import open_odf
@@ -160,3 +162,10 @@ def test_opendocument_tracked_changes_keep_their_order():
 
 def test_helpers_are_what_this_test_expects():
     assert "xmlns:dc=" in DECLS and "<office:text>" in content_xml("odt")
+
+
+@pytest.mark.parametrize("date", ["0001-01-01T00:00:00+14:00", "9999-12-31T23:59:59-14:00"])
+def test_dates_outside_the_calendar_in_utc_are_unreadable(date):
+    """Regression: strip stopped with an internal error (OverflowError)."""
+    assert neutral_dates(["2024-01-02T00:00:00", date], millis=False) == [
+        "2000-01-01T00:00:00", "2000-01-01T00:00:01"]

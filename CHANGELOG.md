@@ -75,6 +75,8 @@ All notable changes to metaex are listed here. The format follows
   memory.
 - A negative thumbnail offset in EXIF data is reported as invalid instead of
   showing other bytes as the thumbnail.
+- A comment or change dated at the very start or end of the calendar stopped
+  `strip` on Office and OpenDocument files with an internal error.
 
 ## [0.1.1] - 2026-11-30
 
